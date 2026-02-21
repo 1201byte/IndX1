@@ -1,16 +1,201 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import OpenAI from "openai";
+import { z } from "zod";
+
+const searchQuerySchema = z.object({
+  query: z.string().min(1).max(500),
+});
+
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
+
+interface WebSearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+async function searchWeb(query: string): Promise<WebSearchResult[]> {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-5-mini",
+      max_completion_tokens: 4096,
+      messages: [
+        {
+          role: "system",
+          content: `You are a web research assistant. Given a search query, identify 5-8 real, authoritative web pages that contain relevant information.
+
+You MUST respond with a JSON object in this exact format:
+{"sources": [{"title": "Page Title", "url": "https://example.com/page", "snippet": "Brief description of the relevant content found on this page."}]}
+
+Rules:
+- Use REAL, well-known URLs from authoritative sites (Wikipedia, official docs, major news outlets, government sites, academic institutions)
+- Each snippet should describe what specific information the page contains related to the query
+- URLs must be real domains that actually exist (e.g. en.wikipedia.org, docs.python.org, nytimes.com, reuters.com, nature.com)
+- Do not invent fake URLs or domains`
+        },
+        {
+          role: "user",
+          content: query,
+        },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0]?.message?.content || "{}";
+    const parsed = JSON.parse(content);
+
+    let results: WebSearchResult[] = [];
+    if (Array.isArray(parsed.sources)) {
+      results = parsed.sources;
+    } else if (Array.isArray(parsed.results)) {
+      results = parsed.results;
+    } else if (Array.isArray(parsed)) {
+      results = parsed;
+    } else {
+      const firstArrayKey = Object.keys(parsed).find((k) => Array.isArray(parsed[k]));
+      if (firstArrayKey) results = parsed[firstArrayKey];
+    }
+
+    return results
+      .filter((r: any) => r && typeof r.title === "string" && typeof r.url === "string")
+      .slice(0, 8)
+      .map((r: any) => ({
+        title: r.title,
+        url: r.url,
+        snippet: r.snippet || r.description || "",
+      }));
+  } catch (error) {
+    console.error("Web search error:", error);
+    return [];
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.post("/api/search", async (req, res) => {
+    try {
+      const parsed = searchQuerySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid search query is required" });
+      }
+      const { query } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const sources = await searchWeb(query);
+      res.write(`data: ${JSON.stringify({ type: "sources", data: sources })}\n\n`);
+
+      const sourcesContext = sources.map((s, i) =>
+        `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet}`
+      ).join("\n\n");
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: `You are IndX, an AI-powered search engine assistant. Your job is to provide comprehensive, accurate answers to user queries based on web research.
+
+Here are the web sources found for this query:
+
+${sourcesContext}
+
+Instructions:
+- Provide a clear, well-structured answer using the information from these sources
+- Use markdown formatting: headers (##), bold (**text**), bullet points, and numbered lists where appropriate
+- Be comprehensive but concise - aim for 200-400 words
+- Reference information naturally without explicit citation numbers
+- If the sources don't fully cover the topic, supplement with your knowledge but note this
+- Start directly with the answer, don't repeat the question`
+          },
+          {
+            role: "user",
+            content: query,
+          },
+        ],
+        stream: true,
+      });
+
+      let fullAnswer = "";
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        if (content) {
+          fullAnswer += content;
+          res.write(`data: ${JSON.stringify({ type: "answer", data: content })}\n\n`);
+        }
+      }
+
+      await storage.createSearch({
+        query,
+        answer: fullAnswer,
+        sources,
+      });
+
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Search API error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", data: "Search failed. Please try again." })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Search failed" });
+      }
+    }
+  });
+
+  app.get("/api/searches", async (_req, res) => {
+    try {
+      const results = await storage.getSearches();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching searches:", error);
+      res.status(500).json({ error: "Failed to fetch searches" });
+    }
+  });
+
+  app.get("/api/searches/recent", async (_req, res) => {
+    try {
+      const results = await storage.getRecentSearches(5);
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching recent searches:", error);
+      res.status(500).json({ error: "Failed to fetch recent searches" });
+    }
+  });
+
+  app.delete("/api/searches/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSearch(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting search:", error);
+      res.status(500).json({ error: "Failed to delete search" });
+    }
+  });
+
+  app.delete("/api/searches", async (_req, res) => {
+    try {
+      await storage.deleteAllSearches();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing searches:", error);
+      res.status(500).json({ error: "Failed to clear searches" });
+    }
+  });
 
   return httpServer;
 }
