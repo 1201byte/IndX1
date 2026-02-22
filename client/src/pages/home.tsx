@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Search, Sparkles, ArrowRight, Clock, TrendingUp } from "lucide-react";
+import { Search, Sparkles, ArrowRight, TrendingUp, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -40,19 +40,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="flex items-center justify-end gap-2 p-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate("/history")}
-          data-testid="link-history"
-        >
-          <Clock className="w-4 h-4 mr-1.5" />
-          History
-        </Button>
-      </header>
-
-      <main className="flex-1 flex flex-col items-center justify-center px-4 -mt-20">
+      <main className="flex-1 flex flex-col items-center justify-center px-4">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

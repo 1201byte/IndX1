@@ -1,12 +1,48 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Home as HomeIcon, Search, Clock } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import SearchResults from "@/pages/search-results";
 import History from "@/pages/history";
+
+function BottomNav() {
+  const [location, navigate] = useLocation();
+
+  const tabs = [
+    { path: "/", label: "Home", icon: HomeIcon, match: (l: string) => l === "/" },
+    { path: "/search", label: "Search", icon: Search, match: (l: string) => l.startsWith("/search") },
+    { path: "/history", label: "History", icon: Clock, match: (l: string) => l === "/history" },
+  ];
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-lg border-t border-border" data-testid="nav-bottom">
+      <div className="max-w-lg mx-auto flex items-center justify-around h-14">
+        {tabs.map((tab) => {
+          const active = tab.match(location);
+          return (
+            <button
+              key={tab.path}
+              onClick={() => navigate(tab.path)}
+              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                active
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`tab-${tab.label.toLowerCase()}`}
+            >
+              <tab.icon className={`w-5 h-5 ${active ? "stroke-[2.5]" : ""}`} />
+              <span className="text-[10px] font-medium">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
 
 function Router() {
   return (
@@ -24,7 +60,10 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <div className="pb-14">
+          <Router />
+        </div>
+        <BottomNav />
       </TooltipProvider>
     </QueryClientProvider>
   );
