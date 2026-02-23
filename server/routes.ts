@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
 import { z } from "zod";
+import { registerImageRoutes } from "./replit_integrations/image";
 
 const searchQuerySchema = z.object({
   query: z.string().min(1).max(500),
@@ -79,6 +80,8 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  registerImageRoutes(app);
 
   app.post("/api/search", async (req, res) => {
     try {

@@ -1,20 +1,26 @@
 import type { Express, Request, Response } from "express";
 import { openai } from "./client";
+import { z } from "zod";
+
+const imageGenSchema = z.object({
+  prompt: z.string().min(1).max(1000),
+  size: z.enum(["1024x1024", "512x512", "256x256"]).default("1024x1024"),
+});
 
 export function registerImageRoutes(app: Express): void {
   app.post("/api/generate-image", async (req: Request, res: Response) => {
     try {
-      const { prompt, size = "1024x1024" } = req.body;
-
-      if (!prompt) {
-        return res.status(400).json({ error: "Prompt is required" });
+      const parsed = imageGenSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid prompt is required (max 1000 characters)" });
       }
+      const { prompt, size } = parsed.data;
 
       const response = await openai.images.generate({
         model: "gpt-image-1",
         prompt,
         n: 1,
-        size: size as "1024x1024" | "512x512" | "256x256",
+        size,
       });
 
       const imageData = response.data[0];
