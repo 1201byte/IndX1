@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Search, Sparkles, ArrowRight, TrendingUp, Clock } from "lucide-react";
+import { Search, Sparkles, ArrowRight, TrendingUp, Clock, ImageIcon, Code2, Wand2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -14,10 +14,20 @@ const trendingTopics = [
   "Renewable energy trends",
 ];
 
+const modes = [
+  { id: "search", label: "Search", icon: Search, placeholder: "Ask anything...", route: "/search", param: "q" },
+  { id: "image", label: "ImageX", icon: ImageIcon, placeholder: "Describe an image to generate...", route: "/image", param: "prompt" },
+  { id: "code", label: "InCode", icon: Code2, placeholder: "Describe code to generate...", route: "/code", param: "prompt" },
+  { id: "creative", label: "Creative", icon: Wand2, placeholder: "Describe what to create...", route: "/creative", param: "prompt" },
+];
+
 export default function Home() {
   const [query, setQuery] = useState("");
+  const [selectedMode, setSelectedMode] = useState("search");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [, navigate] = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { data: recentSearches } = useQuery<SearchType[]>({
     queryKey: ["/api/searches/recent"],
@@ -27,15 +37,33 @@ export default function Home() {
     inputRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const currentMode = modes.find((m) => m.id === selectedMode)!;
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
-      navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+      navigate(`${currentMode.route}?${currentMode.param}=${encodeURIComponent(query.trim())}`);
     }
   };
 
   const handleSuggestionClick = (suggestion: string) => {
     navigate(`/search?q=${encodeURIComponent(suggestion)}`);
+  };
+
+  const handleModeSelect = (modeId: string) => {
+    setSelectedMode(modeId);
+    setDropdownOpen(false);
+    inputRef.current?.focus();
   };
 
   return (
@@ -64,15 +92,57 @@ export default function Home() {
           </p>
 
           <form onSubmit={handleSearch} className="w-full relative group mb-10">
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+            <div className="relative flex items-center">
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setDropdownOpen(!dropdownOpen)}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 rounded-lg bg-muted/60 border border-border/50 text-sm font-medium text-foreground transition-colors cursor-pointer"
+                  data-testid="button-mode-dropdown"
+                >
+                  <currentMode.icon className="w-4 h-4 text-primary" />
+                  <span className="text-xs">{currentMode.label}</span>
+                  <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${dropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                <AnimatePresence>
+                  {dropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.95 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute left-2 top-[calc(50%+22px)] z-20 w-44 rounded-xl bg-card border border-border shadow-lg overflow-hidden"
+                      data-testid="dropdown-modes"
+                    >
+                      {modes.map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => handleModeSelect(mode.id)}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm transition-colors cursor-pointer ${
+                            selectedMode === mode.id
+                              ? "bg-primary/10 text-primary"
+                              : "text-foreground hover:bg-muted/50"
+                          }`}
+                          data-testid={`button-mode-${mode.id}`}
+                        >
+                          <mode.icon className="w-4 h-4" />
+                          <span className="font-medium">{mode.label}</span>
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
               <input
                 ref={inputRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ask anything..."
-                className="w-full h-14 pl-12 pr-14 rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-base"
+                placeholder={currentMode.placeholder}
+                className="w-full h-14 pl-[130px] pr-14 rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-base"
                 data-testid="input-search"
               />
               <AnimatePresence>

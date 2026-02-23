@@ -43,7 +43,8 @@ interface GenState {
 
 export default function CreativeGen() {
   const [, navigate] = useLocation();
-  const [prompt, setPrompt] = useState("");
+  const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
+  const [prompt, setPrompt] = useState(urlPrompt);
   const [format, setFormat] = useState("Story");
   const [tone, setTone] = useState("Professional");
   const [copied, setCopied] = useState(false);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { ImageIcon, Sparkles, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ type ImageSize = "1024x1024" | "512x512" | "256x256";
 
 export default function ImageGen() {
   const [, navigate] = useLocation();
-  const [prompt, setPrompt] = useState("");
+  const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
+  const [prompt, setPrompt] = useState(urlPrompt);
   const [size, setSize] = useState<ImageSize>("1024x1024");
   const [loading, setLoading] = useState(false);
   const [imageData, setImageData] = useState<string | null>(null);

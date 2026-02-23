@@ -93,7 +93,8 @@ try {
 
 export default function CodeGen() {
   const [, navigate] = useLocation();
-  const [prompt, setPrompt] = useState("");
+  const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
+  const [prompt, setPrompt] = useState(urlPrompt);
   const [language, setLanguage] = useState("JavaScript");
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<"code" | "preview">("code");
