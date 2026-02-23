@@ -57,26 +57,16 @@ export default function History() {
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate("/")}
-              data-testid="button-back-history"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-            <button
-              onClick={() => navigate("/")}
-              className="flex items-center gap-1.5 cursor-pointer"
-              data-testid="link-home-from-history"
-            >
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span className="font-serif font-bold text-lg">
-                Ind<span className="text-primary">X</span>
-              </span>
-            </button>
-          </div>
+          <button
+            onClick={() => navigate("/")}
+            className="flex items-center gap-1.5 cursor-pointer"
+            data-testid="link-home-from-history"
+          >
+            <Sparkles className="w-4 h-4 text-primary" />
+            <span className="font-serif font-bold text-lg">
+              Ind<span className="text-primary">X</span>
+            </span>
+          </button>
 
           {searches && searches.length > 0 && (
             <Button
