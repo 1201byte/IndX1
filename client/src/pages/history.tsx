@@ -1,22 +1,40 @@
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Search, Trash2, Clock, Sparkles } from "lucide-react";
+import { Search, Trash2, Clock, Sparkles, ImageIcon, Code2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Search as SearchType } from "@shared/schema";
+import type { Search as SearchType, ImageGeneration, CodeGeneration } from "@shared/schema";
+
+type TabId = "searches" | "images" | "code";
+
+const tabs: { id: TabId; label: string; icon: typeof Search }[] = [
+  { id: "searches", label: "Searches", icon: Search },
+  { id: "images", label: "Images", icon: ImageIcon },
+  { id: "code", label: "Code", icon: Code2 },
+];
 
 export default function History() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<TabId>("searches");
 
-  const { data: searches, isLoading } = useQuery<SearchType[]>({
+  const { data: searches, isLoading: searchesLoading } = useQuery<SearchType[]>({
     queryKey: ["/api/searches"],
   });
 
-  const deleteMutation = useMutation({
+  const { data: imageGens, isLoading: imagesLoading } = useQuery<ImageGeneration[]>({
+    queryKey: ["/api/image-generations"],
+  });
+
+  const { data: codeGens, isLoading: codeLoading } = useQuery<CodeGeneration[]>({
+    queryKey: ["/api/code-generations"],
+  });
+
+  const deleteSearchMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/searches/${id}`);
     },
@@ -27,14 +45,54 @@ export default function History() {
     },
   });
 
-  const clearAllMutation = useMutation({
+  const clearSearchesMutation = useMutation({
     mutationFn: async () => {
       await apiRequest("DELETE", "/api/searches");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/searches"] });
       queryClient.invalidateQueries({ queryKey: ["/api/searches/recent"] });
-      toast({ title: "History cleared" });
+      toast({ title: "Search history cleared" });
+    },
+  });
+
+  const deleteImageMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/image-generations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/image-generations"] });
+      toast({ title: "Image deleted" });
+    },
+  });
+
+  const clearImagesMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/image-generations");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/image-generations"] });
+      toast({ title: "Image history cleared" });
+    },
+  });
+
+  const deleteCodeMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/code-generations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/code-generations"] });
+      toast({ title: "Code generation deleted" });
+    },
+  });
+
+  const clearCodeMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/code-generations");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/code-generations"] });
+      toast({ title: "Code history cleared" });
     },
   });
 
@@ -53,6 +111,18 @@ export default function History() {
     return d.toLocaleDateString();
   };
 
+  const activeData = activeTab === "searches" ? searches : activeTab === "images" ? imageGens : codeGens;
+  const isLoading = activeTab === "searches" ? searchesLoading : activeTab === "images" ? imagesLoading : codeLoading;
+  const hasData = activeData && activeData.length > 0;
+
+  const handleClearAll = () => {
+    if (activeTab === "searches") clearSearchesMutation.mutate();
+    else if (activeTab === "images") clearImagesMutation.mutate();
+    else clearCodeMutation.mutate();
+  };
+
+  const isClearPending = clearSearchesMutation.isPending || clearImagesMutation.isPending || clearCodeMutation.isPending;
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
@@ -68,12 +138,12 @@ export default function History() {
             </span>
           </button>
 
-          {searches && searches.length > 0 && (
+          {hasData && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => clearAllMutation.mutate()}
-              disabled={clearAllMutation.isPending}
+              onClick={handleClearAll}
+              disabled={isClearPending}
               data-testid="button-clear-history"
               className="text-destructive"
             >
@@ -85,9 +155,27 @@ export default function History() {
       </header>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-6">
-        <div className="flex items-center gap-2 mb-6">
+        <div className="flex items-center gap-2 mb-4">
           <Clock className="w-4 h-4 text-muted-foreground" />
-          <h1 className="text-lg font-semibold">Search History</h1>
+          <h1 className="text-lg font-semibold" data-testid="text-history-title">History</h1>
+        </div>
+
+        <div className="flex rounded-lg bg-muted p-1 mb-6" data-testid="history-tabs">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+                activeTab === tab.id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid={`tab-history-${tab.id}`}
+            >
+              <tab.icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {isLoading ? (
@@ -99,9 +187,9 @@ export default function History() {
               </div>
             ))}
           </div>
-        ) : searches && searches.length > 0 ? (
+        ) : hasData ? (
           <div className="space-y-2">
-            {searches.map((search, i) => (
+            {activeTab === "searches" && searches?.map((search, i) => (
               <motion.div
                 key={search.id}
                 initial={{ opacity: 0, y: 5 }}
@@ -128,24 +216,117 @@ export default function History() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => deleteMutation.mutate(search.id)}
-                  disabled={deleteMutation.isPending}
+                  onClick={() => deleteSearchMutation.mutate(search.id)}
+                  disabled={deleteSearchMutation.isPending}
                   className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                  data-testid={`button-delete-${search.id}`}
+                  data-testid={`button-delete-search-${search.id}`}
                 >
                   <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
                 </Button>
+              </motion.div>
+            ))}
+
+            {activeTab === "images" && imageGens?.map((img, i) => (
+              <motion.div
+                key={img.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="rounded-lg bg-card border border-border p-4 flex items-start justify-between gap-3 group"
+                data-testid={`card-image-${img.id}`}
+              >
+                <div className="flex gap-3 flex-1 min-w-0">
+                  {img.imageData && (
+                    <img
+                      src={img.imageData}
+                      alt={img.prompt}
+                      className="w-12 h-12 rounded-lg object-cover flex-shrink-0"
+                      data-testid={`img-thumbnail-${img.id}`}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate" data-testid={`text-image-prompt-${img.id}`}>
+                      {img.prompt}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-xs text-muted-foreground">{img.size}</span>
+                      <span className="text-xs text-muted-foreground">{formatDate(img.createdAt)}</span>
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => deleteImageMutation.mutate(img.id)}
+                  disabled={deleteImageMutation.isPending}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                  data-testid={`button-delete-image-${img.id}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                </Button>
+              </motion.div>
+            ))}
+
+            {activeTab === "code" && codeGens?.map((gen, i) => (
+              <motion.div
+                key={gen.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="rounded-lg bg-card border border-border p-4 group"
+                data-testid={`card-code-${gen.id}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground truncate" data-testid={`text-code-prompt-${gen.id}`}>
+                      {gen.prompt}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/10 text-primary">
+                        {gen.language}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{formatDate(gen.createdAt)}</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteCodeMutation.mutate(gen.id)}
+                    disabled={deleteCodeMutation.isPending}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                    data-testid={`button-delete-code-${gen.id}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+                {gen.code && (
+                  <pre className="mt-3 p-3 rounded-lg bg-muted text-xs font-mono text-foreground/80 overflow-x-auto max-h-24 overflow-y-auto" data-testid={`text-code-snippet-${gen.id}`}>
+                    <code>{gen.code.slice(0, 300)}{gen.code.length > 300 ? "..." : ""}</code>
+                  </pre>
+                )}
               </motion.div>
             ))}
           </div>
         ) : (
           <div className="text-center py-16">
             <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center mx-auto mb-4">
-              <Clock className="w-5 h-5 text-muted-foreground" />
+              {activeTab === "searches" && <Search className="w-5 h-5 text-muted-foreground" />}
+              {activeTab === "images" && <ImageIcon className="w-5 h-5 text-muted-foreground" />}
+              {activeTab === "code" && <Code2 className="w-5 h-5 text-muted-foreground" />}
             </div>
-            <p className="text-muted-foreground text-sm mb-4">No search history yet</p>
-            <Button size="sm" onClick={() => navigate("/")} data-testid="button-start-searching">
-              Start searching
+            <p className="text-muted-foreground text-sm mb-4" data-testid="text-empty-state">
+              {activeTab === "searches" && "No search history yet"}
+              {activeTab === "images" && "No image generations yet"}
+              {activeTab === "code" && "No code generations yet"}
+            </p>
+            <Button
+              size="sm"
+              onClick={() => navigate(activeTab === "searches" ? "/" : activeTab === "images" ? "/image" : "/code")}
+              data-testid="button-start-creating"
+            >
+              {activeTab === "searches" && "Start searching"}
+              {activeTab === "images" && "Generate an image"}
+              {activeTab === "code" && "Generate code"}
             </Button>
           </div>
         )}

@@ -265,5 +265,67 @@ Instructions:
     }
   });
 
+  app.get("/api/image-generations", async (_req, res) => {
+    try {
+      const results = await storage.getImageGenerations();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching image generations:", error);
+      res.status(500).json({ error: "Failed to fetch image generations" });
+    }
+  });
+
+  app.delete("/api/image-generations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteImageGeneration(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting image generation:", error);
+      res.status(500).json({ error: "Failed to delete image generation" });
+    }
+  });
+
+  app.delete("/api/image-generations", async (_req, res) => {
+    try {
+      await storage.deleteAllImageGenerations();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing image generations:", error);
+      res.status(500).json({ error: "Failed to clear image generations" });
+    }
+  });
+
+  app.get("/api/code-generations", async (_req, res) => {
+    try {
+      const results = await storage.getCodeGenerations();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching code generations:", error);
+      res.status(500).json({ error: "Failed to fetch code generations" });
+    }
+  });
+
+  app.delete("/api/code-generations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCodeGeneration(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting code generation:", error);
+      res.status(500).json({ error: "Failed to delete code generation" });
+    }
+  });
+
+  app.delete("/api/code-generations", async (_req, res) => {
+    try {
+      await storage.deleteAllCodeGenerations();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing code generations:", error);
+      res.status(500).json({ error: "Failed to clear code generations" });
+    }
+  });
+
   return httpServer;
 }
