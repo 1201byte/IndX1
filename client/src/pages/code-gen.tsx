@@ -137,7 +137,7 @@ export default function CodeGen() {
       <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-6">
         <div className="flex items-center gap-2 mb-6">
           <Code2 className="w-4 h-4 text-muted-foreground" />
-          <h1 className="text-lg font-semibold" data-testid="text-code-title">CodeX</h1>
+          <h1 className="text-lg font-semibold" data-testid="text-code-title">InCode</h1>
         </div>
 
         <form onSubmit={handleGenerate} className="space-y-4 mb-6">
