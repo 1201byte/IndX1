@@ -3,12 +3,13 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Home as HomeIcon, Search, Clock, ImageIcon } from "lucide-react";
+import { Home as HomeIcon, Search, Clock, ImageIcon, Code2 } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import SearchResults from "@/pages/search-results";
 import History from "@/pages/history";
 import ImageGen from "@/pages/image-gen";
+import CodeGen from "@/pages/code-gen";
 
 function BottomNav() {
   const [location, navigate] = useLocation();
@@ -17,6 +18,7 @@ function BottomNav() {
     { path: "/", label: "Home", icon: HomeIcon, match: (l: string) => l === "/" },
     { path: "/search", label: "Search", icon: Search, match: (l: string) => l.startsWith("/search") },
     { path: "/image", label: "Image", icon: ImageIcon, match: (l: string) => l === "/image" },
+    { path: "/code", label: "Code", icon: Code2, match: (l: string) => l === "/code" },
     { path: "/history", label: "History", icon: Clock, match: (l: string) => l === "/history" },
   ];
 
@@ -52,6 +54,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/search" component={SearchResults} />
       <Route path="/image" component={ImageGen} />
+      <Route path="/code" component={CodeGen} />
       <Route path="/history" component={History} />
       <Route component={NotFound} />
     </Switch>

@@ -9,6 +9,11 @@ const searchQuerySchema = z.object({
   query: z.string().min(1).max(500),
 });
 
+const codeGenSchema = z.object({
+  prompt: z.string().min(1).max(2000),
+  language: z.string().min(1).max(50).default("javascript"),
+});
+
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -82,6 +87,64 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   registerImageRoutes(app);
+
+  app.post("/api/generate-code", async (req, res) => {
+    try {
+      const parsed = codeGenSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid prompt and language are required" });
+      }
+      const { prompt, language } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: `You are CodeX, an expert code generation assistant. Generate clean, production-ready ${language} code based on the user's description.
+
+Rules:
+- Output ONLY the code, no markdown fences, no explanations before or after
+- Write clean, well-structured, idiomatic ${language} code
+- Include brief inline comments for complex logic
+- Follow ${language} best practices and conventions
+- If the request is ambiguous, make reasonable assumptions and produce working code`
+          },
+          {
+            role: "user",
+            content: prompt,
+          },
+        ],
+        stream: true,
+      });
+
+      let fullCode = "";
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        if (content) {
+          fullCode += content;
+          res.write(`data: ${JSON.stringify({ type: "code", data: content })}\n\n`);
+        }
+      }
+
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Code generation error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", data: "Code generation failed. Please try again." })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Code generation failed" });
+      }
+    }
+  });
 
   app.post("/api/search", async (req, res) => {
     try {
