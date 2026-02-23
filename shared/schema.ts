@@ -51,6 +51,23 @@ export const insertCodeGenerationSchema = createInsertSchema(codeGenerations).om
 export type CodeGeneration = typeof codeGenerations.$inferSelect;
 export type InsertCodeGeneration = z.infer<typeof insertCodeGenerationSchema>;
 
+export const creativeGenerations = pgTable("creative_generations", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  format: text("format").notNull(),
+  tone: text("tone").notNull(),
+  content: text("content"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertCreativeGenerationSchema = createInsertSchema(creativeGenerations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type CreativeGeneration = typeof creativeGenerations.$inferSelect;
+export type InsertCreativeGeneration = z.infer<typeof insertCreativeGenerationSchema>;
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),

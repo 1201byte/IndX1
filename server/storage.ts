@@ -3,6 +3,7 @@ import {
   type User, type InsertUser, users,
   type ImageGeneration, type InsertImageGeneration, imageGenerations,
   type CodeGeneration, type InsertCodeGeneration, codeGenerations,
+  type CreativeGeneration, type InsertCreativeGeneration, creativeGenerations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -24,6 +25,10 @@ export interface IStorage {
   getCodeGenerations(): Promise<CodeGeneration[]>;
   deleteCodeGeneration(id: number): Promise<void>;
   deleteAllCodeGenerations(): Promise<void>;
+  createCreativeGeneration(gen: InsertCreativeGeneration): Promise<CreativeGeneration>;
+  getCreativeGenerations(): Promise<CreativeGeneration[]>;
+  deleteCreativeGeneration(id: number): Promise<void>;
+  deleteAllCreativeGenerations(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -95,6 +100,22 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAllCodeGenerations(): Promise<void> {
     await db.delete(codeGenerations);
+  }
+  async createCreativeGeneration(gen: InsertCreativeGeneration): Promise<CreativeGeneration> {
+    const [result] = await db.insert(creativeGenerations).values(gen).returning();
+    return result;
+  }
+
+  async getCreativeGenerations(): Promise<CreativeGeneration[]> {
+    return db.select().from(creativeGenerations).orderBy(desc(creativeGenerations.createdAt));
+  }
+
+  async deleteCreativeGeneration(id: number): Promise<void> {
+    await db.delete(creativeGenerations).where(eq(creativeGenerations.id, id));
+  }
+
+  async deleteAllCreativeGenerations(): Promise<void> {
+    await db.delete(creativeGenerations);
   }
 }
 

@@ -14,6 +14,12 @@ const codeGenSchema = z.object({
   language: z.string().min(1).max(50).default("javascript"),
 });
 
+const creativeGenSchema = z.object({
+  prompt: z.string().min(1).max(2000),
+  format: z.string().min(1).max(50),
+  tone: z.string().min(1).max(50),
+});
+
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -87,6 +93,66 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   registerImageRoutes(app);
+
+  app.post("/api/generate-creative", async (req, res) => {
+    try {
+      const parsed = creativeGenSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid prompt, format, and tone are required" });
+      }
+      const { prompt, format, tone } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: `You are a brilliant creative writer. Generate ${format} content with a ${tone} tone based on the user's description.
+
+Rules:
+- Write compelling, engaging, and original ${format} content
+- Maintain a consistent ${tone} tone throughout
+- Use vivid language, imagery, and creative techniques appropriate for ${format}
+- Structure the output appropriately for the format (e.g., stanzas for poetry, paragraphs for stories)
+- Output ONLY the creative content, no meta-commentary or explanations`
+          },
+          {
+            role: "user",
+            content: prompt,
+          },
+        ],
+        stream: true,
+      });
+
+      let fullContent = "";
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        if (content) {
+          fullContent += content;
+          res.write(`data: ${JSON.stringify({ type: "content", data: content })}\n\n`);
+        }
+      }
+
+      await storage.createCreativeGeneration({ prompt, format, tone, content: fullContent });
+
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Creative generation error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", data: "Creative generation failed. Please try again." })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Creative generation failed" });
+      }
+    }
+  });
 
   app.post("/api/generate-code", async (req, res) => {
     try {
@@ -324,6 +390,37 @@ Instructions:
     } catch (error) {
       console.error("Error clearing code generations:", error);
       res.status(500).json({ error: "Failed to clear code generations" });
+    }
+  });
+
+  app.get("/api/creative-generations", async (_req, res) => {
+    try {
+      const results = await storage.getCreativeGenerations();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching creative generations:", error);
+      res.status(500).json({ error: "Failed to fetch creative generations" });
+    }
+  });
+
+  app.delete("/api/creative-generations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCreativeGeneration(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting creative generation:", error);
+      res.status(500).json({ error: "Failed to delete creative generation" });
+    }
+  });
+
+  app.delete("/api/creative-generations", async (_req, res) => {
+    try {
+      await storage.deleteAllCreativeGenerations();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing creative generations:", error);
+      res.status(500).json({ error: "Failed to clear creative generations" });
     }
   });
 
