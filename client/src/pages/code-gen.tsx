@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
-import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw } from "lucide-react";
+import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw, Eye, FileCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -18,6 +18,8 @@ const languages = [
   "Java",
 ];
 
+const previewableLangs = ["html/css", "javascript", "react", "typescript"];
+
 const suggestions = [
   "A REST API with Express and CRUD endpoints",
   "A React hook for debounced search",
@@ -32,11 +34,69 @@ interface GenState {
   error: string | null;
 }
 
+function buildPreviewHtml(code: string, language: string): string {
+  const lang = language.toLowerCase();
+
+  if (lang === "html/css") {
+    if (code.trim().toLowerCase().startsWith("<!doctype") || code.trim().toLowerCase().startsWith("<html")) {
+      return code;
+    }
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; background: #fff; color: #1a1a1a; }
+  </style>
+</head>
+<body>
+${code}
+</body>
+</html>`;
+  }
+
+  const wrappedJs = lang === "javascript" || lang === "typescript"
+    ? code
+    : `
+// React-style code rendered inline
+try {
+  ${code}
+} catch(e) {
+  document.getElementById('root').innerHTML = '<pre style="color:red">' + e.message + '</pre>';
+}`;
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; background: #fff; color: #1a1a1a; }
+    #root { min-height: 100px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    try {
+      ${wrappedJs}
+    } catch(e) {
+      document.getElementById('root').innerHTML = '<pre style="color:#e53e3e;font-size:13px;padding:12px;background:#fff5f5;border-radius:8px;border:1px solid #fed7d7">' + e.message + '</pre>';
+    }
+  </script>
+</body>
+</html>`;
+}
+
 export default function CodeGen() {
   const [, navigate] = useLocation();
   const [prompt, setPrompt] = useState("");
   const [language, setLanguage] = useState("JavaScript");
   const [copied, setCopied] = useState(false);
+  const [viewMode, setViewMode] = useState<"code" | "preview">("code");
   const { toast } = useToast();
   const codeRef = useRef<HTMLPreElement>(null);
 
@@ -47,17 +107,31 @@ export default function CodeGen() {
     error: null,
   });
 
+  const canPreview = previewableLangs.includes(language.toLowerCase());
+
+  const previewHtml = useMemo(() => {
+    if (!state.code || !canPreview) return "";
+    return buildPreviewHtml(state.code, language);
+  }, [state.code, language, canPreview]);
+
   useEffect(() => {
     if (codeRef.current && state.streaming) {
       codeRef.current.scrollTop = codeRef.current.scrollHeight;
     }
   }, [state.code, state.streaming]);
 
+  useEffect(() => {
+    if (!canPreview && viewMode === "preview") {
+      setViewMode("code");
+    }
+  }, [language, canPreview, viewMode]);
+
   const handleGenerate = useCallback(async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!prompt.trim() || state.loading) return;
 
     setState({ loading: true, code: "", streaming: false, error: null });
+    setViewMode("code");
 
     try {
       const response = await fetch("/api/generate-code", {
@@ -256,8 +330,39 @@ export default function CodeGen() {
               <div className="rounded-xl bg-card border border-border overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30">
                   <div className="flex items-center gap-2">
-                    <Code2 className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span className="text-xs font-medium text-muted-foreground">{language}</span>
+                    {canPreview && !state.streaming ? (
+                      <div className="flex rounded-lg bg-muted p-0.5" data-testid="toggle-view-mode">
+                        <button
+                          onClick={() => setViewMode("code")}
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            viewMode === "code"
+                              ? "bg-background text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          data-testid="button-view-code"
+                        >
+                          <FileCode className="w-3 h-3" />
+                          Code
+                        </button>
+                        <button
+                          onClick={() => setViewMode("preview")}
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            viewMode === "preview"
+                              ? "bg-background text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          data-testid="button-view-preview"
+                        >
+                          <Eye className="w-3 h-3" />
+                          Preview
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <Code2 className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span className="text-xs font-medium text-muted-foreground">{language}</span>
+                      </>
+                    )}
                     {state.streaming && (
                       <span className="inline-flex items-center gap-1 text-xs text-primary">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
@@ -286,13 +391,27 @@ export default function CodeGen() {
                     </Button>
                   )}
                 </div>
-                <pre
-                  ref={codeRef}
-                  className="p-4 overflow-x-auto text-sm font-mono leading-relaxed text-foreground/90 max-h-[500px] overflow-y-auto"
-                  data-testid="text-generated-code"
-                >
-                  <code>{state.code}{state.streaming && <span className="inline-block w-2 h-4 bg-primary/60 animate-pulse ml-0.5" />}</code>
-                </pre>
+
+                {viewMode === "code" ? (
+                  <pre
+                    ref={codeRef}
+                    className="p-4 overflow-x-auto text-sm font-mono leading-relaxed text-foreground/90 max-h-[500px] overflow-y-auto"
+                    data-testid="text-generated-code"
+                  >
+                    <code>{state.code}{state.streaming && <span className="inline-block w-2 h-4 bg-primary/60 animate-pulse ml-0.5" />}</code>
+                  </pre>
+                ) : (
+                  <div className="relative" data-testid="preview-container">
+                    <iframe
+                      srcDoc={previewHtml}
+                      title="Code Preview"
+                      sandbox="allow-scripts"
+                      className="w-full border-0 bg-white rounded-b-xl"
+                      style={{ minHeight: "400px" }}
+                      data-testid="iframe-preview"
+                    />
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
