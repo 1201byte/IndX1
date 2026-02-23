@@ -87,7 +87,7 @@ export default function ImageGen() {
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-6">
         <div className="flex items-center gap-2 mb-6">
           <ImageIcon className="w-4 h-4 text-muted-foreground" />
-          <h1 className="text-lg font-semibold" data-testid="text-image-title">Image Generation</h1>
+          <h1 className="text-lg font-semibold" data-testid="text-image-title">ImageX</h1>
         </div>
 
         <form onSubmit={handleGenerate} className="space-y-4 mb-6">
