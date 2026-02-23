@@ -133,6 +133,8 @@ Rules:
         }
       }
 
+      await storage.createCodeGeneration({ prompt, language, code: fullCode });
+
       res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
       res.end();
     } catch (error) {

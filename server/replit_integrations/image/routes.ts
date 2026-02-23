@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { openai } from "./client";
 import { z } from "zod";
+import { storage } from "../../storage";
 
 const imageGenSchema = z.object({
   prompt: z.string().min(1).max(1000),
@@ -24,6 +25,14 @@ export function registerImageRoutes(app: Express): void {
       });
 
       const imageData = response.data[0];
+
+      const b64 = imageData.b64_json || "";
+      await storage.createImageGeneration({
+        prompt,
+        size,
+        imageData: b64 ? `data:image/png;base64,${b64}` : imageData.url || null,
+      });
+
       res.json({
         url: imageData.url,
         b64_json: imageData.b64_json,

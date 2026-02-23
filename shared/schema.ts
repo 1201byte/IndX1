@@ -19,6 +19,38 @@ export const insertSearchSchema = createInsertSchema(searches).omit({
 export type Search = typeof searches.$inferSelect;
 export type InsertSearch = z.infer<typeof insertSearchSchema>;
 
+export const imageGenerations = pgTable("image_generations", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  size: text("size").notNull().default("1024x1024"),
+  imageData: text("image_data"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertImageGenerationSchema = createInsertSchema(imageGenerations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ImageGeneration = typeof imageGenerations.$inferSelect;
+export type InsertImageGeneration = z.infer<typeof insertImageGenerationSchema>;
+
+export const codeGenerations = pgTable("code_generations", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  language: text("language").notNull(),
+  code: text("code"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertCodeGenerationSchema = createInsertSchema(codeGenerations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type CodeGeneration = typeof codeGenerations.$inferSelect;
+export type InsertCodeGeneration = z.infer<typeof insertCodeGenerationSchema>;
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
