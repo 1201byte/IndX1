@@ -6,8 +6,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2, Zap, Lightbulb, Menu, X, Sparkles, LogOut, User } from "lucide-react";
+import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2, Zap, Lightbulb, Menu, X, LogOut, User } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import logoImg from "@assets/Screenshot_2026-02-23_193011_1771893685799.png";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import SearchResults from "@/pages/search-results";
@@ -41,9 +42,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-border shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Sparkles className="w-4 h-4 text-primary" />
-        </div>
+        <img src={logoImg} alt="IndX" className="w-8 h-8 rounded-lg" />
         <span className="text-lg font-bold font-serif tracking-tight">
           Ind<span className="text-primary">X</span>
         </span>
@@ -162,9 +161,7 @@ function MobileHeader({ onMenuClick }: { onMenuClick: () => void }) {
           <Menu className="w-5 h-5" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-          </div>
+          <img src={logoImg} alt="IndX" className="w-7 h-7 rounded-lg" />
           <span className="text-base font-bold font-serif tracking-tight">
             Ind<span className="text-primary">X</span>
           </span>
@@ -180,9 +177,7 @@ function LandingPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 h-16">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-primary" />
-            </div>
+            <img src={logoImg} alt="IndX" className="w-8 h-8 rounded-lg" />
             <span className="text-lg font-bold font-serif tracking-tight">
               Ind<span className="text-primary">X</span>
             </span>
@@ -301,9 +296,7 @@ function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-primary animate-pulse" />
-          </div>
+          <img src={logoImg} alt="IndX" className="w-10 h-10 rounded-xl animate-pulse" />
           <Skeleton className="h-3 w-24" />
         </div>
       </div>
