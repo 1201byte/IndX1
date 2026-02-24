@@ -1,0 +1,267 @@
+import { useState, useCallback, useRef, useEffect } from "react";
+import { useLocation } from "wouter";
+import { Lightbulb, Copy, Check, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { motion, AnimatePresence } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
+
+const categories = [
+  "Business",
+  "Technology",
+  "Marketing",
+  "Product",
+  "Design",
+  "Content",
+  "Side Project",
+  "Education",
+];
+
+const suggestions = [
+  "A mobile app that helps people reduce screen time",
+  "Ways to monetize a newsletter with 10k subscribers",
+  "Innovative features for a fitness tracking app",
+  "Creative marketing strategies for a local bakery",
+];
+
+interface GenState {
+  loading: boolean;
+  content: string;
+  streaming: boolean;
+  error: string | null;
+}
+
+export default function IdeaGen() {
+  const [, navigate] = useLocation();
+  const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
+  const [prompt, setPrompt] = useState(urlPrompt);
+  const [category, setCategory] = useState("Business");
+  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const [state, setState] = useState<GenState>({
+    loading: false,
+    content: "",
+    streaming: false,
+    error: null,
+  });
+
+  useEffect(() => {
+    if (contentRef.current && state.streaming) {
+      contentRef.current.scrollTop = contentRef.current.scrollHeight;
+    }
+  }, [state.content, state.streaming]);
+
+  const handleGenerate = useCallback(async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!prompt.trim() || state.loading) return;
+
+    setState({ loading: true, content: "", streaming: false, error: null });
+
+    try {
+      const response = await fetch("/api/generate-ideas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: prompt.trim(),
+          category: category.toLowerCase(),
+        }),
+      });
+
+      if (!response.ok) throw new Error("Idea generation failed");
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("No response stream");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      setState((prev) => ({ ...prev, loading: false, streaming: true }));
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "content") {
+              setState((prev) => ({ ...prev, content: prev.content + event.data }));
+            } else if (event.type === "done") {
+              setState((prev) => ({ ...prev, streaming: false }));
+            } else if (event.type === "error") {
+              setState((prev) => ({ ...prev, streaming: false, error: event.data }));
+            }
+          } catch {}
+        }
+      }
+
+      setState((prev) => ({ ...prev, streaming: false }));
+    } catch (err) {
+      setState((prev) => ({
+        ...prev,
+        loading: false,
+        streaming: false,
+        error: "Something went wrong. Please try again.",
+      }));
+    }
+  }, [prompt, category, state.loading]);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(state.content);
+    setCopied(true);
+    toast({ title: "Copied to clipboard" });
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+            <Lightbulb className="w-5 h-5 text-amber-500" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold" data-testid="text-ideas-title">Ideas</h1>
+            <p className="text-xs text-muted-foreground">AI-powered brainstorming for any topic</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleGenerate} className="space-y-5">
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-2 block">What do you need ideas for?</label>
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Describe what you want ideas about..."
+              rows={3}
+              className="w-full rounded-xl bg-card border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 resize-none"
+              data-testid="input-idea-prompt"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-medium text-muted-foreground mb-2 block">Category</label>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    category === c
+                      ? "bg-amber-500 text-white"
+                      : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                  data-testid={`button-category-${c.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setPrompt(s)}
+                className="px-3 py-1.5 rounded-lg bg-muted text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                data-testid={`button-suggestion-${s.slice(0, 20).replace(/\s+/g, '-').toLowerCase()}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            type="submit"
+            disabled={!prompt.trim() || state.loading}
+            className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+            data-testid="button-generate-ideas"
+          >
+            {state.loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                Brainstorming...
+              </>
+            ) : (
+              <>
+                <Lightbulb className="w-4 h-4 mr-2" />
+                Generate Ideas
+              </>
+            )}
+          </Button>
+        </form>
+
+        <AnimatePresence>
+          {state.error && (
+            <motion.div
+              initial={{ opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mt-6 p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm"
+              data-testid="text-idea-error"
+            >
+              {state.error}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleGenerate()}
+                className="ml-2"
+              >
+                <RefreshCw className="w-3 h-3 mr-1" /> Retry
+              </Button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {(state.content || state.streaming) && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-6"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-500" />
+                  <span className="text-sm font-medium">Generated Ideas</span>
+                  {state.streaming && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                </div>
+                {state.content && !state.streaming && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    data-testid="button-copy-ideas"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+                    {copied ? "Copied" : "Copy"}
+                  </Button>
+                )}
+              </div>
+
+              <div
+                ref={contentRef}
+                className="rounded-xl bg-card border border-border p-5 text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-[500px] overflow-y-auto"
+                data-testid="text-generated-ideas"
+              >
+                {state.content}
+                {state.streaming && (
+                  <span className="inline-block w-1.5 h-4 bg-amber-500 ml-0.5 animate-pulse rounded-full" />
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}

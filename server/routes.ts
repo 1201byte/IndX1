@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import OpenAI from "openai";
 import { z } from "zod";
 import { registerImageRoutes } from "./replit_integrations/image";
+import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 
 const searchQuerySchema = z.object({
   query: z.string().min(1).max(500),
@@ -18,6 +19,11 @@ const creativeGenSchema = z.object({
   prompt: z.string().min(1).max(2000),
   format: z.string().min(1).max(50),
   tone: z.string().min(1).max(50),
+});
+
+const ideaGenSchema = z.object({
+  prompt: z.string().min(1).max(2000),
+  category: z.string().min(1).max(50),
 });
 
 const openai = new OpenAI({
@@ -92,6 +98,8 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
+  await setupAuth(app);
+  registerAuthRoutes(app);
   registerImageRoutes(app);
 
   app.post("/api/generate-creative", async (req, res) => {
@@ -547,6 +555,99 @@ Instructions:
       } else {
         res.status(500).json({ error: "Ultra mode failed" });
       }
+    }
+  });
+
+  app.post("/api/generate-ideas", async (req, res) => {
+    try {
+      const parsed = ideaGenSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid prompt and category are required" });
+      }
+      const { prompt, category } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: `You are IdeaX, a brilliant brainstorming assistant specialized in generating innovative, actionable ideas. Generate ideas in the "${category}" category based on the user's description.
+
+Rules:
+- Generate 5-10 creative, well-thought-out ideas
+- For each idea, provide a clear title and a brief explanation (2-3 sentences)
+- Format each idea as: **Idea Title** — Explanation
+- Ideas should be practical, innovative, and diverse
+- Consider different angles and perspectives
+- Order ideas from most impactful to most creative
+- Output ONLY the ideas, no preamble or conclusion`
+          },
+          {
+            role: "user",
+            content: prompt,
+          },
+        ],
+        stream: true,
+      });
+
+      let fullContent = "";
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        if (content) {
+          fullContent += content;
+          res.write(`data: ${JSON.stringify({ type: "content", data: content })}\n\n`);
+        }
+      }
+
+      await storage.createIdeaGeneration({ prompt, category, content: fullContent });
+
+      res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Idea generation error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", data: "Idea generation failed. Please try again." })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Idea generation failed" });
+      }
+    }
+  });
+
+  app.get("/api/idea-generations", async (_req, res) => {
+    try {
+      const results = await storage.getIdeaGenerations();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching idea generations:", error);
+      res.status(500).json({ error: "Failed to fetch idea generations" });
+    }
+  });
+
+  app.delete("/api/idea-generations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteIdeaGeneration(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting idea generation:", error);
+      res.status(500).json({ error: "Failed to delete idea generation" });
+    }
+  });
+
+  app.delete("/api/idea-generations", async (_req, res) => {
+    try {
+      await storage.deleteAllIdeaGenerations();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing idea generations:", error);
+      res.status(500).json({ error: "Failed to clear idea generations" });
     }
   });
 

@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Search, Trash2, Clock, Sparkles, ImageIcon, Code2, Wand2 } from "lucide-react";
+import { Search, Trash2, Clock, Sparkles, ImageIcon, Code2, Wand2, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Search as SearchType, ImageGeneration, CodeGeneration, CreativeGeneration } from "@shared/schema";
+import type { Search as SearchType, ImageGeneration, CodeGeneration, CreativeGeneration, IdeaGeneration } from "@shared/schema";
 
-type TabId = "searches" | "images" | "code" | "creative";
+type TabId = "searches" | "images" | "code" | "creative" | "ideas";
 
 const tabs: { id: TabId; label: string; icon: typeof Search }[] = [
   { id: "searches", label: "Searches", icon: Search },
   { id: "images", label: "Images", icon: ImageIcon },
   { id: "code", label: "Code", icon: Code2 },
   { id: "creative", label: "Creative", icon: Wand2 },
+  { id: "ideas", label: "Ideas", icon: Lightbulb },
 ];
 
 export default function History() {
@@ -37,6 +38,10 @@ export default function History() {
 
   const { data: creativeGens, isLoading: creativeLoading } = useQuery<CreativeGeneration[]>({
     queryKey: ["/api/creative-generations"],
+  });
+
+  const { data: ideaGens, isLoading: ideasLoading } = useQuery<IdeaGeneration[]>({
+    queryKey: ["/api/idea-generations"],
   });
 
   const deleteSearchMutation = useMutation({
@@ -101,6 +106,26 @@ export default function History() {
     },
   });
 
+  const deleteIdeaMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/idea-generations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/idea-generations"] });
+      toast({ title: "Idea generation deleted" });
+    },
+  });
+
+  const clearIdeasMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/idea-generations");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/idea-generations"] });
+      toast({ title: "Ideas history cleared" });
+    },
+  });
+
   const deleteCreativeMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/creative-generations/${id}`);
@@ -136,18 +161,19 @@ export default function History() {
     return d.toLocaleDateString();
   };
 
-  const activeData = activeTab === "searches" ? searches : activeTab === "images" ? imageGens : activeTab === "code" ? codeGens : creativeGens;
-  const isLoading = activeTab === "searches" ? searchesLoading : activeTab === "images" ? imagesLoading : activeTab === "code" ? codeLoading : creativeLoading;
+  const activeData = activeTab === "searches" ? searches : activeTab === "images" ? imageGens : activeTab === "code" ? codeGens : activeTab === "creative" ? creativeGens : ideaGens;
+  const isLoading = activeTab === "searches" ? searchesLoading : activeTab === "images" ? imagesLoading : activeTab === "code" ? codeLoading : activeTab === "creative" ? creativeLoading : ideasLoading;
   const hasData = activeData && activeData.length > 0;
 
   const handleClearAll = () => {
     if (activeTab === "searches") clearSearchesMutation.mutate();
     else if (activeTab === "images") clearImagesMutation.mutate();
     else if (activeTab === "code") clearCodeMutation.mutate();
-    else clearCreativeMutation.mutate();
+    else if (activeTab === "creative") clearCreativeMutation.mutate();
+    else clearIdeasMutation.mutate();
   };
 
-  const isClearPending = clearSearchesMutation.isPending || clearImagesMutation.isPending || clearCodeMutation.isPending || clearCreativeMutation.isPending;
+  const isClearPending = clearSearchesMutation.isPending || clearImagesMutation.isPending || clearCodeMutation.isPending || clearCreativeMutation.isPending || clearIdeasMutation.isPending;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -375,6 +401,46 @@ export default function History() {
                 )}
               </motion.div>
             ))}
+
+            {activeTab === "ideas" && ideaGens?.map((gen, i) => (
+              <motion.div
+                key={gen.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="rounded-lg bg-card border border-border p-4 group"
+                data-testid={`card-idea-${gen.id}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground truncate" data-testid={`text-idea-prompt-${gen.id}`}>
+                      {gen.prompt}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-600">
+                        {gen.category}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{formatDate(gen.createdAt)}</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteIdeaMutation.mutate(gen.id)}
+                    disabled={deleteIdeaMutation.isPending}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                    data-testid={`button-delete-idea-${gen.id}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+                {gen.content && (
+                  <p className="mt-3 p-3 rounded-lg bg-muted text-xs text-foreground/80 max-h-24 overflow-y-auto whitespace-pre-wrap" data-testid={`text-idea-snippet-${gen.id}`}>
+                    {gen.content.slice(0, 300)}{gen.content.length > 300 ? "..." : ""}
+                  </p>
+                )}
+              </motion.div>
+            ))}
           </div>
         ) : (
           <div className="text-center py-16">
@@ -383,19 +449,22 @@ export default function History() {
               {activeTab === "images" && <ImageIcon className="w-5 h-5 text-muted-foreground" />}
               {activeTab === "code" && <Code2 className="w-5 h-5 text-muted-foreground" />}
               {activeTab === "creative" && <Wand2 className="w-5 h-5 text-muted-foreground" />}
+              {activeTab === "ideas" && <Lightbulb className="w-5 h-5 text-muted-foreground" />}
             </div>
             <p className="text-muted-foreground text-sm mb-4" data-testid="text-empty-state">
               {activeTab === "searches" && "No search history yet"}
               {activeTab === "images" && "No image generations yet"}
               {activeTab === "code" && "No code generations yet"}
               {activeTab === "creative" && "No creative generations yet"}
+              {activeTab === "ideas" && "No idea generations yet"}
             </p>
             <Button
               size="sm"
               onClick={() => navigate(
                 activeTab === "searches" ? "/" :
                 activeTab === "images" ? "/image" :
-                activeTab === "code" ? "/code" : "/creative"
+                activeTab === "code" ? "/code" :
+                activeTab === "creative" ? "/creative" : "/ideas"
               )}
               data-testid="button-start-creating"
             >
@@ -403,6 +472,7 @@ export default function History() {
               {activeTab === "images" && "Generate an image"}
               {activeTab === "code" && "Generate code"}
               {activeTab === "creative" && "Create something"}
+              {activeTab === "ideas" && "Brainstorm ideas"}
             </Button>
           </div>
         )}

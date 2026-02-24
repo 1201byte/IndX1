@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Search, Sparkles, ArrowRight, TrendingUp, Clock, ImageIcon, Code2, Wand2, Zap, ChevronDown } from "lucide-react";
+import { Search, Sparkles, ArrowRight, TrendingUp, Clock, ImageIcon, Code2, Wand2, Zap, Lightbulb, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ const modes = [
   { id: "image", label: "ImageX", icon: ImageIcon, placeholder: "Describe an image to generate...", route: "/image", param: "prompt" },
   { id: "code", label: "InCode", icon: Code2, placeholder: "Describe code to generate...", route: "/code", param: "prompt" },
   { id: "creative", label: "Creative", icon: Wand2, placeholder: "Describe what to create...", route: "/creative", param: "prompt" },
+  { id: "ideas", label: "Ideas", icon: Lightbulb, placeholder: "What do you need ideas for?", route: "/ideas", param: "prompt" },
 ];
 
 export default function Home() {

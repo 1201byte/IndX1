@@ -1,17 +1,14 @@
 import {
   type Search, type InsertSearch, searches,
-  type User, type InsertUser, users,
   type ImageGeneration, type InsertImageGeneration, imageGenerations,
   type CodeGeneration, type InsertCodeGeneration, codeGenerations,
   type CreativeGeneration, type InsertCreativeGeneration, creativeGenerations,
+  type IdeaGeneration, type InsertIdeaGeneration, ideaGenerations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
   createSearch(search: InsertSearch): Promise<Search>;
   getSearches(): Promise<Search[]>;
   getRecentSearches(limit?: number): Promise<Search[]>;
@@ -29,24 +26,13 @@ export interface IStorage {
   getCreativeGenerations(): Promise<CreativeGeneration[]>;
   deleteCreativeGeneration(id: number): Promise<void>;
   deleteAllCreativeGenerations(): Promise<void>;
+  createIdeaGeneration(gen: InsertIdeaGeneration): Promise<IdeaGeneration>;
+  getIdeaGenerations(): Promise<IdeaGeneration[]>;
+  deleteIdeaGeneration(id: number): Promise<void>;
+  deleteAllIdeaGenerations(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
-    return user;
-  }
-
   async createSearch(search: InsertSearch): Promise<Search> {
     const [result] = await db.insert(searches).values(search).returning();
     return result;
@@ -116,6 +102,23 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAllCreativeGenerations(): Promise<void> {
     await db.delete(creativeGenerations);
+  }
+
+  async createIdeaGeneration(gen: InsertIdeaGeneration): Promise<IdeaGeneration> {
+    const [result] = await db.insert(ideaGenerations).values(gen).returning();
+    return result;
+  }
+
+  async getIdeaGenerations(): Promise<IdeaGeneration[]> {
+    return db.select().from(ideaGenerations).orderBy(desc(ideaGenerations.createdAt));
+  }
+
+  async deleteIdeaGeneration(id: number): Promise<void> {
+    await db.delete(ideaGenerations).where(eq(ideaGenerations.id, id));
+  }
+
+  async deleteAllIdeaGenerations(): Promise<void> {
+    await db.delete(ideaGenerations);
   }
 }
 

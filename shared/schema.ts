@@ -68,16 +68,20 @@ export const insertCreativeGenerationSchema = createInsertSchema(creativeGenerat
 export type CreativeGeneration = typeof creativeGenerations.$inferSelect;
 export type InsertCreativeGeneration = z.infer<typeof insertCreativeGenerationSchema>;
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const ideaGenerations = pgTable("idea_generations", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  category: text("category").notNull(),
+  content: text("content"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertIdeaGenerationSchema = createInsertSchema(ideaGenerations).omit({
+  id: true,
+  createdAt: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type IdeaGeneration = typeof ideaGenerations.$inferSelect;
+export type InsertIdeaGeneration = z.infer<typeof insertIdeaGenerationSchema>;
+
+export * from "./models/auth";
