@@ -3,7 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2 } from "lucide-react";
+import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2, Zap } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import SearchResults from "@/pages/search-results";
@@ -11,12 +11,14 @@ import History from "@/pages/history";
 import ImageGen from "@/pages/image-gen";
 import CodeGen from "@/pages/code-gen";
 import CreativeGen from "@/pages/creative-gen";
+import Ultra from "@/pages/ultra";
 
 function BottomNav() {
   const [location, navigate] = useLocation();
 
   const tabs = [
     { path: "/", label: "Home", icon: HomeIcon, match: (l: string) => l === "/" },
+    { path: "/ultra", label: "Ultra", icon: Zap, match: (l: string) => l.startsWith("/ultra") },
     { path: "/search", label: "Search", icon: Search, match: (l: string) => l.startsWith("/search") },
     { path: "/image", label: "Image", icon: ImageIcon, match: (l: string) => l === "/image" },
     { path: "/code", label: "Code", icon: Code2, match: (l: string) => l === "/code" },
@@ -33,7 +35,7 @@ function BottomNav() {
             <button
               key={tab.path}
               onClick={() => navigate(tab.path)}
-              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-lg transition-colors cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 active
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
@@ -54,6 +56,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/ultra" component={Ultra} />
       <Route path="/search" component={SearchResults} />
       <Route path="/image" component={ImageGen} />
       <Route path="/code" component={CodeGen} />

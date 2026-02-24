@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Search, Sparkles, ArrowRight, TrendingUp, Clock, ImageIcon, Code2, Wand2, ChevronDown } from "lucide-react";
+import { Search, Sparkles, ArrowRight, TrendingUp, Clock, ImageIcon, Code2, Wand2, Zap, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ const trendingTopics = [
 ];
 
 const modes = [
+  { id: "ultra", label: "Ultra", icon: Zap, placeholder: "Ask anything — all modes at once...", route: "/ultra", param: "q", gradient: true },
   { id: "search", label: "Search", icon: Search, placeholder: "Ask anything...", route: "/search", param: "q" },
   { id: "image", label: "ImageX", icon: ImageIcon, placeholder: "Describe an image to generate...", route: "/image", param: "prompt" },
   { id: "code", label: "InCode", icon: Code2, placeholder: "Describe code to generate...", route: "/code", param: "prompt" },
@@ -100,8 +101,8 @@ export default function Home() {
                   className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 rounded-lg bg-muted/60 border border-border/50 text-sm font-medium text-foreground transition-colors cursor-pointer"
                   data-testid="button-mode-dropdown"
                 >
-                  <currentMode.icon className="w-4 h-4 text-primary" />
-                  <span className="text-xs">{currentMode.label}</span>
+                  <currentMode.icon className={`w-4 h-4 ${(currentMode as any).gradient ? "text-purple-500" : "text-primary"}`} />
+                  <span className={`text-xs ${(currentMode as any).gradient ? "bg-gradient-to-r from-purple-500 to-orange-500 bg-clip-text text-transparent font-semibold" : ""}`}>{currentMode.label}</span>
                   <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${dropdownOpen ? "rotate-180" : ""}`} />
                 </button>
 
@@ -122,13 +123,13 @@ export default function Home() {
                           onClick={() => handleModeSelect(mode.id)}
                           className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm transition-colors cursor-pointer ${
                             selectedMode === mode.id
-                              ? "bg-primary/10 text-primary"
+                              ? (mode as any).gradient ? "bg-gradient-to-r from-purple-500/10 to-orange-500/10 text-purple-500" : "bg-primary/10 text-primary"
                               : "text-foreground hover:bg-muted/50"
                           }`}
                           data-testid={`button-mode-${mode.id}`}
                         >
-                          <mode.icon className="w-4 h-4" />
-                          <span className="font-medium">{mode.label}</span>
+                          <mode.icon className={`w-4 h-4 ${(mode as any).gradient ? "text-purple-500" : ""}`} />
+                          <span className={`font-medium ${(mode as any).gradient ? "bg-gradient-to-r from-purple-500 to-orange-500 bg-clip-text text-transparent" : ""}`}>{mode.label}</span>
                         </button>
                       ))}
                     </motion.div>

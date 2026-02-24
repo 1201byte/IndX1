@@ -393,6 +393,163 @@ Instructions:
     }
   });
 
+  app.post("/api/ultra", async (req, res) => {
+    try {
+      const parsed = z.object({ query: z.string().min(1).max(500) }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid query is required" });
+      }
+      const { query } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      const sendEvent = (section: string, type: string, data: any) => {
+        res.write(`data: ${JSON.stringify({ section, type, data })}\n\n`);
+      };
+
+      const searchPromise = (async () => {
+        try {
+          const sources = await searchWeb(query);
+          sendEvent("search", "sources", sources);
+
+          const sourcesContext = sources.map((s, i) =>
+            `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet}`
+          ).join("\n\n");
+
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5-mini",
+            max_completion_tokens: 4096,
+            messages: [
+              {
+                role: "system",
+                content: `You are IndX, an AI search assistant. Provide a concise, well-structured answer (150-250 words) using web sources.\n\nSources:\n${sourcesContext}\n\nUse markdown formatting. Start directly with the answer.`
+              },
+              { role: "user", content: query },
+            ],
+            stream: true,
+          });
+
+          let fullAnswer = "";
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || "";
+            if (content) {
+              fullAnswer += content;
+              sendEvent("search", "content", content);
+            }
+          }
+          sendEvent("search", "done", null);
+
+          await storage.createSearch({ query, answer: fullAnswer, sources });
+        } catch (err) {
+          console.error("Ultra search error:", err);
+          sendEvent("search", "error", "Search failed");
+        }
+      })();
+
+      const codePromise = (async () => {
+        try {
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5-mini",
+            max_completion_tokens: 4096,
+            messages: [
+              {
+                role: "system",
+                content: `You are CodeX. Generate a concise, useful code snippet related to the user's query. Pick the most appropriate language. Output ONLY code, no markdown fences, no explanations. Keep it brief and practical (under 30 lines).`
+              },
+              { role: "user", content: query },
+            ],
+            stream: true,
+          });
+
+          let fullCode = "";
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || "";
+            if (content) {
+              fullCode += content;
+              sendEvent("code", "content", content);
+            }
+          }
+          sendEvent("code", "done", null);
+
+          await storage.createCodeGeneration({ prompt: query, language: "auto", code: fullCode });
+        } catch (err) {
+          console.error("Ultra code error:", err);
+          sendEvent("code", "error", "Code generation failed");
+        }
+      })();
+
+      const creativePromise = (async () => {
+        try {
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5-mini",
+            max_completion_tokens: 4096,
+            messages: [
+              {
+                role: "system",
+                content: `You are a creative writer. Generate a short, engaging creative piece inspired by the user's query. Choose the best format (poem, short story snippet, metaphor, etc). Keep it brief and impactful (under 150 words). Output ONLY the creative content.`
+              },
+              { role: "user", content: query },
+            ],
+            stream: true,
+          });
+
+          let fullContent = "";
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || "";
+            if (content) {
+              fullContent += content;
+              sendEvent("creative", "content", content);
+            }
+          }
+          sendEvent("creative", "done", null);
+
+          await storage.createCreativeGeneration({ prompt: query, format: "auto", tone: "auto", content: fullContent });
+        } catch (err) {
+          console.error("Ultra creative error:", err);
+          sendEvent("creative", "error", "Creative generation failed");
+        }
+      })();
+
+      const imagePromise = (async () => {
+        try {
+          const { openai: imgOpenai } = await import("./replit_integrations/image/client");
+          const response = await imgOpenai.images.generate({
+            model: "gpt-image-1",
+            prompt: query,
+            n: 1,
+            size: "1024x1024",
+          });
+
+          const imageData = response.data[0];
+          const b64 = imageData.b64_json || "";
+          const imgSrc = b64 ? `data:image/png;base64,${b64}` : imageData.url || "";
+
+          await storage.createImageGeneration({ prompt: query, size: "1024x1024", imageData: imgSrc });
+
+          sendEvent("image", "done", imgSrc);
+        } catch (err) {
+          console.error("Ultra image error:", err);
+          sendEvent("image", "error", "Image generation failed");
+        }
+      })();
+
+      await Promise.all([searchPromise, codePromise, creativePromise, imagePromise]);
+
+      res.write(`data: ${JSON.stringify({ section: "all", type: "done", data: null })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Ultra API error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ section: "all", type: "error", data: "Ultra mode failed" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Ultra mode failed" });
+      }
+    }
+  });
+
   app.get("/api/creative-generations", async (_req, res) => {
     try {
       const results = await storage.getCreativeGenerations();

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 
-type ImageSize = "1024x1024" | "512x512" | "256x256";
+type ImageSize = "1024x1024" | "1024x1536" | "1536x1024";
 
 export default function ImageGen() {
   const [, navigate] = useLocation();
@@ -105,21 +105,24 @@ export default function ImageGen() {
 
           <div className="flex items-center gap-3">
             <div className="flex gap-2">
-              {(["1024x1024", "512x512", "256x256"] as ImageSize[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSize(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    size === s
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card border border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                  data-testid={`button-size-${s}`}
-                >
-                  {s.split("x")[0]}px
-                </button>
-              ))}
+              {(["1024x1024", "1024x1536", "1536x1024"] as ImageSize[]).map((s) => {
+                const label = s === "1024x1024" ? "Square" : s === "1024x1536" ? "Portrait" : "Landscape";
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSize(s)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      size === s
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                    data-testid={`button-size-${s}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
             <Button
