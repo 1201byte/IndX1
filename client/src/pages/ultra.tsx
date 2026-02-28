@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Search, Zap, ArrowLeft, ExternalLink, Copy, Check, Code2, Wand2, ImageIcon, Globe, Loader2 } from "lucide-react";
+import { Search, Zap, ArrowLeft, ExternalLink, Copy, Check, Code2, Wand2, ImageIcon, Globe, Loader2, Lightbulb, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,6 +23,10 @@ interface UltraState {
   creativeDone: boolean;
   imageUrl: string | null;
   imageDone: boolean;
+  ideas: string;
+  ideasDone: boolean;
+  chat: string;
+  chatDone: boolean;
   error: string | null;
 }
 
@@ -56,7 +60,8 @@ export default function Ultra() {
     setState({
       loading: true, searchAnswer: "", searchSources: [], searchDone: false,
       code: "", codeDone: false, creative: "", creativeDone: false,
-      imageUrl: null, imageDone: false, error: null,
+      imageUrl: null, imageDone: false, ideas: "", ideasDone: false,
+      chat: "", chatDone: false, error: null,
     });
 
     try {
@@ -104,6 +109,12 @@ export default function Ultra() {
               } else if (section === "image") {
                 if (type === "done") { next.imageUrl = data; next.imageDone = true; }
                 else if (type === "error") next.imageDone = true;
+              } else if (section === "ideas") {
+                if (type === "content") next.ideas += data;
+                else if (type === "done") next.ideasDone = true;
+              } else if (section === "chat") {
+                if (type === "content") next.chat += data;
+                else if (type === "done") next.chatDone = true;
               } else if (section === "all" && type === "done") {
                 next.loading = false;
               }
@@ -139,8 +150,8 @@ export default function Ultra() {
     setTimeout(() => setCopiedSection(null), 2000);
   };
 
-  const allDone = state.searchDone && state.codeDone && state.creativeDone && state.imageDone;
-  const hasContent = state.searchAnswer || state.code || state.creative || state.imageUrl;
+  const allDone = state.searchDone && state.codeDone && state.creativeDone && state.imageDone && state.ideasDone && state.chatDone;
+  const hasContent = state.searchAnswer || state.code || state.creative || state.imageUrl || state.ideas || state.chat;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -172,13 +183,13 @@ export default function Ultra() {
           <div className="text-center py-20">
             <Zap className="w-12 h-12 text-purple-500 mx-auto mb-4" />
             <h2 className="text-xl font-semibold mb-2">Ultra Mode</h2>
-            <p className="text-muted-foreground text-sm">All four AI modes combined in one powerful search</p>
+            <p className="text-muted-foreground text-sm">All six AI modes combined in one powerful search</p>
           </div>
         )}
 
         {state.loading && !hasContent && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {["Search", "Code", "Creative", "Image"].map((label) => (
+            {["Search", "Code", "Creative", "Ideas", "Chat", "Image"].map((label) => (
               <div key={label} className="rounded-xl border border-border p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <Skeleton className="w-5 h-5 rounded" />
@@ -324,6 +335,78 @@ export default function Ultra() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
+              className="rounded-xl border border-border bg-card p-5"
+              data-testid="section-ideas"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                    <Lightbulb className="w-4 h-4 text-amber-500" />
+                  </div>
+                  <h3 className="font-semibold text-sm">Ideas</h3>
+                  {!state.ideasDone && state.loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+                  {state.ideasDone && <span className="text-[10px] text-green-500 font-medium">Done</span>}
+                </div>
+                {state.ideas && state.ideasDone && (
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(state.ideas, "ideas")} data-testid="button-copy-ideas">
+                    {copiedSection === "ideas" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  </Button>
+                )}
+              </div>
+
+              {state.ideas ? (
+                <div className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto" data-testid="text-ideas-output">
+                  {state.ideas}
+                </div>
+              ) : state.loading ? (
+                <div className="space-y-2">
+                  <Skeleton className="w-full h-3" />
+                  <Skeleton className="w-4/5 h-3" />
+                  <Skeleton className="w-2/3 h-3" />
+                </div>
+              ) : null}
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25 }}
+              className="rounded-xl border border-border bg-card p-5"
+              data-testid="section-chat"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-cyan-500/10 flex items-center justify-center">
+                    <MessageSquare className="w-4 h-4 text-cyan-500" />
+                  </div>
+                  <h3 className="font-semibold text-sm">Chat</h3>
+                  {!state.chatDone && state.loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+                  {state.chatDone && <span className="text-[10px] text-green-500 font-medium">Done</span>}
+                </div>
+                {state.chat && state.chatDone && (
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleCopy(state.chat, "chat")} data-testid="button-copy-chat">
+                    {copiedSection === "chat" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  </Button>
+                )}
+              </div>
+
+              {state.chat ? (
+                <div className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto" data-testid="text-chat-output">
+                  {state.chat}
+                </div>
+              ) : state.loading ? (
+                <div className="space-y-2">
+                  <Skeleton className="w-full h-3" />
+                  <Skeleton className="w-4/5 h-3" />
+                  <Skeleton className="w-2/3 h-3" />
+                </div>
+              ) : null}
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
               className="rounded-xl border border-border bg-card p-5 md:col-span-2"
               data-testid="section-image"
             >
@@ -368,7 +451,7 @@ export default function Ultra() {
           >
             <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
               <Zap className="w-3 h-3 text-purple-500" />
-              All 4 modes completed
+              All 6 modes completed
             </p>
           </motion.div>
         )}

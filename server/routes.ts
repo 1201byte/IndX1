@@ -548,7 +548,77 @@ Instructions:
         }
       })();
 
-      await Promise.all([searchPromise, codePromise, creativePromise, imagePromise]);
+      const ideasPromise = (async () => {
+        try {
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5-mini",
+            max_completion_tokens: 4096,
+            messages: [
+              {
+                role: "system",
+                content: `You are IdeaX, a brilliant brainstorming assistant. Generate 3-5 creative, actionable ideas related to the user's query. Format each idea as: **Idea Title** — Brief explanation. Be innovative and practical. Output ONLY the ideas, no preamble.`
+              },
+              { role: "user", content: query },
+            ],
+            stream: true,
+          });
+
+          let fullContent = "";
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || "";
+            if (content) {
+              fullContent += content;
+              sendEvent("ideas", "content", content);
+            }
+          }
+          sendEvent("ideas", "done", null);
+
+          await storage.createIdeaGeneration({ prompt: query, category: "auto", content: fullContent });
+        } catch (err) {
+          console.error("Ultra ideas error:", err);
+          sendEvent("ideas", "error", "Ideas generation failed");
+        }
+      })();
+
+      const chatPromise = (async () => {
+        try {
+          const stream = await openai.chat.completions.create({
+            model: "gpt-5-mini",
+            max_completion_tokens: 4096,
+            messages: [
+              {
+                role: "system",
+                content: `You are XChat, a friendly AI assistant. Provide a concise, conversational answer to the user's query. Be helpful, warm, and direct. Keep it under 200 words. Use markdown formatting when helpful.`
+              },
+              { role: "user", content: query },
+            ],
+            stream: true,
+          });
+
+          let fullContent = "";
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || "";
+            if (content) {
+              fullContent += content;
+              sendEvent("chat", "content", content);
+            }
+          }
+          sendEvent("chat", "done", null);
+
+          await storage.createChatConversation({
+            title: query.length > 60 ? query.slice(0, 57) + "..." : query,
+            messages: [
+              { role: "user", content: query },
+              { role: "assistant", content: fullContent },
+            ],
+          });
+        } catch (err) {
+          console.error("Ultra chat error:", err);
+          sendEvent("chat", "error", "Chat failed");
+        }
+      })();
+
+      await Promise.all([searchPromise, codePromise, creativePromise, imagePromise, ideasPromise, chatPromise]);
 
       res.write(`data: ${JSON.stringify({ section: "all", type: "done", data: null })}\n\n`);
       res.end();
