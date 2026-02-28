@@ -24,11 +24,11 @@ const navItems = [
   { path: "/", label: "Home", icon: HomeIcon, match: (l: string) => l === "/" },
   { path: "/ultra", label: "Ultra", icon: Zap, match: (l: string) => l.startsWith("/ultra"), gradient: true },
   { path: "/search", label: "Search", icon: Search, match: (l: string) => l.startsWith("/search") },
+  { path: "/xchat", label: "XChat", icon: MessageSquare, match: (l: string) => l.startsWith("/xchat") },
   { path: "/image", label: "ImageX", icon: ImageIcon, match: (l: string) => l.startsWith("/image") },
   { path: "/code", label: "InCode", icon: Code2, match: (l: string) => l.startsWith("/code") },
   { path: "/creative", label: "Creative", icon: Wand2, match: (l: string) => l.startsWith("/creative") },
   { path: "/ideas", label: "Ideas", icon: Lightbulb, match: (l: string) => l.startsWith("/ideas") },
-  { path: "/xchat", label: "XChat", icon: MessageSquare, match: (l: string) => l.startsWith("/xchat") },
   { path: "/history", label: "History", icon: Clock, match: (l: string) => l === "/history" },
 ];
 
