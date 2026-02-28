@@ -20,8 +20,9 @@ IndX is a Progressive Web App (PWA) that searches web references and uses AI to 
 - Ideas Mode: AI brainstorming with 8 categories (Business, Technology, Marketing, etc.)
 - Ultra Mode: Runs all modes in parallel
 - Mode dropdown in home search bar for quick access to any mode
-- Search/generation history with CRUD operations (5 tabs: Searches, Images, Code, Creative, Ideas)
-- Sidebar navigation (Home, Ultra, Search, ImageX, InCode, Creative, Ideas, History)
+- XChat: Multi-turn conversational AI chat with conversation history
+- Search/generation history with CRUD operations (6 tabs: Searches, Images, Code, Creative, Ideas, Chats)
+- Sidebar navigation (Home, Ultra, Search, ImageX, InCode, Creative, Ideas, XChat, History)
 - PWA installable on mobile/desktop
 - Dark/light theme support via CSS variables
 
@@ -35,7 +36,8 @@ client/src/
   pages/code-gen.tsx       - InCode: Code generation with live preview
   pages/creative-gen.tsx   - Creative Mode: Stories, poems, etc.
   pages/idea-gen.tsx       - Ideas Mode: AI brainstorming
-  pages/history.tsx        - History management (5 tabs)
+  pages/xchat.tsx          - XChat: Multi-turn AI chat
+  pages/history.tsx        - History management (6 tabs)
   App.tsx                  - Router setup + Sidebar + Auth (landing page / app)
   hooks/use-auth.ts        - React hook for authentication state
   lib/auth-utils.ts        - Auth error handling utilities
@@ -45,13 +47,13 @@ client/public/
   sw.js                    - Service worker for offline caching
   icon-192.png, icon-512.png - PWA icons
 server/
-  routes.ts                - API routes (search, ultra, code, creative, ideas, history CRUD)
+  routes.ts                - API routes (search, ultra, code, creative, ideas, chat, history CRUD)
   replit_integrations/auth/ - Replit Auth (OIDC) integration
   replit_integrations/image/ - Image generation API (gpt-image-1)
   storage.ts               - Database storage interface
   db.ts                    - Drizzle ORM + PostgreSQL pool
 shared/
-  schema.ts                - Drizzle schema (searches, image/code/creative/idea_generations tables)
+  schema.ts                - Drizzle schema (searches, image/code/creative/idea_generations, chat_conversations tables)
   models/auth.ts           - Auth schema (users, sessions tables)
 ```
 
@@ -73,8 +75,14 @@ shared/
 - `GET/DELETE /api/code-generations` - Code generation history
 - `GET/DELETE /api/creative-generations` - Creative generation history
 - `GET/DELETE /api/idea-generations` - Idea generation history
+- `POST /api/chat` - SSE streaming chat (body: {message, conversationId?})
+- `GET /api/chat-conversations` - All chat conversations
+- `GET /api/chat-conversations/:id` - Single conversation with messages
+- `DELETE /api/chat-conversations/:id` - Delete single conversation
+- `DELETE /api/chat-conversations` - Clear all conversations
 
 ## Recent Changes
+- Feb 28, 2026: Added XChat mode with multi-turn AI conversations and conversation history
 - Feb 24, 2026: Added Replit Auth (OIDC) with landing page for logged-out users
 - Feb 24, 2026: Added Ideas Mode with AI brainstorming and 8 categories
 - Feb 24, 2026: Replaced bottom nav with sidebar navigation

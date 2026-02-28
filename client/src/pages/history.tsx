@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Search, Trash2, Clock, Sparkles, ImageIcon, Code2, Wand2, Lightbulb } from "lucide-react";
+import { Search, Trash2, Clock, Sparkles, ImageIcon, Code2, Wand2, Lightbulb, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Search as SearchType, ImageGeneration, CodeGeneration, CreativeGeneration, IdeaGeneration } from "@shared/schema";
+import type { Search as SearchType, ImageGeneration, CodeGeneration, CreativeGeneration, IdeaGeneration, ChatConversation } from "@shared/schema";
 
-type TabId = "searches" | "images" | "code" | "creative" | "ideas";
+type TabId = "searches" | "images" | "code" | "creative" | "ideas" | "chats";
 
 const tabs: { id: TabId; label: string; icon: typeof Search }[] = [
   { id: "searches", label: "Searches", icon: Search },
@@ -17,6 +17,7 @@ const tabs: { id: TabId; label: string; icon: typeof Search }[] = [
   { id: "code", label: "Code", icon: Code2 },
   { id: "creative", label: "Creative", icon: Wand2 },
   { id: "ideas", label: "Ideas", icon: Lightbulb },
+  { id: "chats", label: "Chats", icon: MessageSquare },
 ];
 
 export default function History() {
@@ -42,6 +43,10 @@ export default function History() {
 
   const { data: ideaGens, isLoading: ideasLoading } = useQuery<IdeaGeneration[]>({
     queryKey: ["/api/idea-generations"],
+  });
+
+  const { data: chatConvs, isLoading: chatsLoading } = useQuery<ChatConversation[]>({
+    queryKey: ["/api/chat-conversations"],
   });
 
   const deleteSearchMutation = useMutation({
@@ -126,6 +131,26 @@ export default function History() {
     },
   });
 
+  const deleteChatMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/chat-conversations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/chat-conversations"] });
+      toast({ title: "Chat deleted" });
+    },
+  });
+
+  const clearChatsMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/chat-conversations");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/chat-conversations"] });
+      toast({ title: "Chat history cleared" });
+    },
+  });
+
   const deleteCreativeMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/creative-generations/${id}`);
@@ -161,8 +186,8 @@ export default function History() {
     return d.toLocaleDateString();
   };
 
-  const activeData = activeTab === "searches" ? searches : activeTab === "images" ? imageGens : activeTab === "code" ? codeGens : activeTab === "creative" ? creativeGens : ideaGens;
-  const isLoading = activeTab === "searches" ? searchesLoading : activeTab === "images" ? imagesLoading : activeTab === "code" ? codeLoading : activeTab === "creative" ? creativeLoading : ideasLoading;
+  const activeData = activeTab === "searches" ? searches : activeTab === "images" ? imageGens : activeTab === "code" ? codeGens : activeTab === "creative" ? creativeGens : activeTab === "ideas" ? ideaGens : chatConvs;
+  const isLoading = activeTab === "searches" ? searchesLoading : activeTab === "images" ? imagesLoading : activeTab === "code" ? codeLoading : activeTab === "creative" ? creativeLoading : activeTab === "ideas" ? ideasLoading : chatsLoading;
   const hasData = activeData && activeData.length > 0;
 
   const handleClearAll = () => {
@@ -170,10 +195,11 @@ export default function History() {
     else if (activeTab === "images") clearImagesMutation.mutate();
     else if (activeTab === "code") clearCodeMutation.mutate();
     else if (activeTab === "creative") clearCreativeMutation.mutate();
-    else clearIdeasMutation.mutate();
+    else if (activeTab === "ideas") clearIdeasMutation.mutate();
+    else clearChatsMutation.mutate();
   };
 
-  const isClearPending = clearSearchesMutation.isPending || clearImagesMutation.isPending || clearCodeMutation.isPending || clearCreativeMutation.isPending || clearIdeasMutation.isPending;
+  const isClearPending = clearSearchesMutation.isPending || clearImagesMutation.isPending || clearCodeMutation.isPending || clearCreativeMutation.isPending || clearIdeasMutation.isPending || clearChatsMutation.isPending;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -441,6 +467,48 @@ export default function History() {
                 )}
               </motion.div>
             ))}
+
+            {activeTab === "chats" && chatConvs?.map((conv, i) => (
+              <motion.div
+                key={conv.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="rounded-lg bg-card border border-border p-4 flex items-center justify-between gap-3 group"
+                data-testid={`card-chat-${conv.id}`}
+              >
+                <button
+                  onClick={() => navigate(`/xchat?id=${conv.id}`)}
+                  className="flex-1 text-left min-w-0 cursor-pointer"
+                  data-testid={`link-chat-${conv.id}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5 text-cyan-500 flex-shrink-0" />
+                    <span className="text-sm font-medium text-foreground truncate">
+                      {conv.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1 ml-5.5">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-cyan-500/10 text-cyan-600">
+                      {(conv.messages as any[])?.length || 0} messages
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatDate(conv.createdAt)}
+                    </span>
+                  </div>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => deleteChatMutation.mutate(conv.id)}
+                  disabled={deleteChatMutation.isPending}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                  data-testid={`button-delete-chat-${conv.id}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                </Button>
+              </motion.div>
+            ))}
           </div>
         ) : (
           <div className="text-center py-16">
@@ -450,6 +518,7 @@ export default function History() {
               {activeTab === "code" && <Code2 className="w-5 h-5 text-muted-foreground" />}
               {activeTab === "creative" && <Wand2 className="w-5 h-5 text-muted-foreground" />}
               {activeTab === "ideas" && <Lightbulb className="w-5 h-5 text-muted-foreground" />}
+              {activeTab === "chats" && <MessageSquare className="w-5 h-5 text-muted-foreground" />}
             </div>
             <p className="text-muted-foreground text-sm mb-4" data-testid="text-empty-state">
               {activeTab === "searches" && "No search history yet"}
@@ -457,6 +526,7 @@ export default function History() {
               {activeTab === "code" && "No code generations yet"}
               {activeTab === "creative" && "No creative generations yet"}
               {activeTab === "ideas" && "No idea generations yet"}
+              {activeTab === "chats" && "No chat conversations yet"}
             </p>
             <Button
               size="sm"
@@ -464,7 +534,8 @@ export default function History() {
                 activeTab === "searches" ? "/" :
                 activeTab === "images" ? "/image" :
                 activeTab === "code" ? "/code" :
-                activeTab === "creative" ? "/creative" : "/ideas"
+                activeTab === "creative" ? "/creative" :
+                activeTab === "ideas" ? "/ideas" : "/xchat"
               )}
               data-testid="button-start-creating"
             >
@@ -473,6 +544,7 @@ export default function History() {
               {activeTab === "code" && "Generate code"}
               {activeTab === "creative" && "Create something"}
               {activeTab === "ideas" && "Brainstorm ideas"}
+              {activeTab === "chats" && "Start chatting"}
             </Button>
           </div>
         )}

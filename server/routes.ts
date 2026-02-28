@@ -26,6 +26,11 @@ const ideaGenSchema = z.object({
   category: z.string().min(1).max(50),
 });
 
+const chatSchema = z.object({
+  message: z.string().min(1).max(4000),
+  conversationId: z.number().optional(),
+});
+
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
@@ -679,6 +684,131 @@ Rules:
     } catch (error) {
       console.error("Error clearing creative generations:", error);
       res.status(500).json({ error: "Failed to clear creative generations" });
+    }
+  });
+
+  app.post("/api/chat", async (req, res) => {
+    try {
+      const parsed = chatSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "A valid message is required" });
+      }
+      const { message, conversationId } = parsed.data;
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      let conversation: any = null;
+      let history: { role: "user" | "assistant"; content: string }[] = [];
+
+      if (conversationId) {
+        conversation = await storage.getChatConversation(conversationId);
+        if (conversation) {
+          history = conversation.messages || [];
+        }
+      }
+
+      history.push({ role: "user", content: message });
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: `You are XChat, a friendly and knowledgeable AI assistant. You engage in natural, helpful conversations on any topic.
+
+Rules:
+- Be conversational, warm, and helpful
+- Provide accurate, well-structured responses
+- Use markdown formatting when helpful (headers, bold, lists, code blocks)
+- Remember context from earlier in the conversation
+- Be concise but thorough — aim for clarity over length
+- If you don't know something, say so honestly`
+          },
+          ...history.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
+        ],
+        stream: true,
+      });
+
+      let fullResponse = "";
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        if (content) {
+          fullResponse += content;
+          res.write(`data: ${JSON.stringify({ type: "content", data: content })}\n\n`);
+        }
+      }
+
+      history.push({ role: "assistant", content: fullResponse });
+
+      let savedId: number;
+      if (conversation) {
+        const updated = await storage.updateChatConversation(conversation.id, history);
+        savedId = updated.id;
+      } else {
+        const title = message.length > 60 ? message.slice(0, 57) + "..." : message;
+        const created = await storage.createChatConversation({ title, messages: history });
+        savedId = created.id;
+      }
+
+      res.write(`data: ${JSON.stringify({ type: "done", conversationId: savedId })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Chat error:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ type: "error", data: "Chat failed. Please try again." })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ error: "Chat failed" });
+      }
+    }
+  });
+
+  app.get("/api/chat-conversations", async (_req, res) => {
+    try {
+      const results = await storage.getChatConversations();
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching chat conversations:", error);
+      res.status(500).json({ error: "Failed to fetch chat conversations" });
+    }
+  });
+
+  app.get("/api/chat-conversations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const conversation = await storage.getChatConversation(id);
+      if (!conversation) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error fetching chat conversation:", error);
+      res.status(500).json({ error: "Failed to fetch chat conversation" });
+    }
+  });
+
+  app.delete("/api/chat-conversations/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteChatConversation(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting chat conversation:", error);
+      res.status(500).json({ error: "Failed to delete chat conversation" });
+    }
+  });
+
+  app.delete("/api/chat-conversations", async (_req, res) => {
+    try {
+      await storage.deleteAllChatConversations();
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error clearing chat conversations:", error);
+      res.status(500).json({ error: "Failed to clear chat conversations" });
     }
   });
 

@@ -84,4 +84,19 @@ export const insertIdeaGenerationSchema = createInsertSchema(ideaGenerations).om
 export type IdeaGeneration = typeof ideaGenerations.$inferSelect;
 export type InsertIdeaGeneration = z.infer<typeof insertIdeaGenerationSchema>;
 
+export const chatConversations = pgTable("chat_conversations", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  messages: jsonb("messages").$type<{ role: "user" | "assistant"; content: string }[]>().notNull().default([]),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertChatConversationSchema = createInsertSchema(chatConversations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ChatConversation = typeof chatConversations.$inferSelect;
+export type InsertChatConversation = z.infer<typeof insertChatConversationSchema>;
+
 export * from "./models/auth";

@@ -4,6 +4,7 @@ import {
   type CodeGeneration, type InsertCodeGeneration, codeGenerations,
   type CreativeGeneration, type InsertCreativeGeneration, creativeGenerations,
   type IdeaGeneration, type InsertIdeaGeneration, ideaGenerations,
+  type ChatConversation, type InsertChatConversation, chatConversations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -30,6 +31,12 @@ export interface IStorage {
   getIdeaGenerations(): Promise<IdeaGeneration[]>;
   deleteIdeaGeneration(id: number): Promise<void>;
   deleteAllIdeaGenerations(): Promise<void>;
+  createChatConversation(conv: InsertChatConversation): Promise<ChatConversation>;
+  getChatConversation(id: number): Promise<ChatConversation | undefined>;
+  getChatConversations(): Promise<ChatConversation[]>;
+  updateChatConversation(id: number, messages: { role: "user" | "assistant"; content: string }[]): Promise<ChatConversation>;
+  deleteChatConversation(id: number): Promise<void>;
+  deleteAllChatConversations(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -119,6 +126,33 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAllIdeaGenerations(): Promise<void> {
     await db.delete(ideaGenerations);
+  }
+
+  async createChatConversation(conv: InsertChatConversation): Promise<ChatConversation> {
+    const [result] = await db.insert(chatConversations).values(conv).returning();
+    return result;
+  }
+
+  async getChatConversation(id: number): Promise<ChatConversation | undefined> {
+    const [result] = await db.select().from(chatConversations).where(eq(chatConversations.id, id));
+    return result;
+  }
+
+  async getChatConversations(): Promise<ChatConversation[]> {
+    return db.select().from(chatConversations).orderBy(desc(chatConversations.createdAt));
+  }
+
+  async updateChatConversation(id: number, messages: { role: "user" | "assistant"; content: string }[]): Promise<ChatConversation> {
+    const [result] = await db.update(chatConversations).set({ messages }).where(eq(chatConversations.id, id)).returning();
+    return result;
+  }
+
+  async deleteChatConversation(id: number): Promise<void> {
+    await db.delete(chatConversations).where(eq(chatConversations.id, id));
+  }
+
+  async deleteAllChatConversations(): Promise<void> {
+    await db.delete(chatConversations);
   }
 }
 

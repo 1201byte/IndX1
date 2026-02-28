@@ -6,7 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2, Zap, Lightbulb, Menu, X, LogOut, User } from "lucide-react";
+import { Home as HomeIcon, Search, Clock, ImageIcon, Code2, Wand2, Zap, Lightbulb, MessageSquare, Menu, X, LogOut, User } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import logoImg from "@assets/Screenshot_2026-02-23_193011_1771893685799.png";
 import NotFound from "@/pages/not-found";
@@ -18,6 +18,7 @@ import CodeGen from "@/pages/code-gen";
 import CreativeGen from "@/pages/creative-gen";
 import Ultra from "@/pages/ultra";
 import IdeaGen from "@/pages/idea-gen";
+import XChat from "@/pages/xchat";
 
 const navItems = [
   { path: "/", label: "Home", icon: HomeIcon, match: (l: string) => l === "/" },
@@ -27,6 +28,7 @@ const navItems = [
   { path: "/code", label: "InCode", icon: Code2, match: (l: string) => l.startsWith("/code") },
   { path: "/creative", label: "Creative", icon: Wand2, match: (l: string) => l.startsWith("/creative") },
   { path: "/ideas", label: "Ideas", icon: Lightbulb, match: (l: string) => l.startsWith("/ideas") },
+  { path: "/xchat", label: "XChat", icon: MessageSquare, match: (l: string) => l.startsWith("/xchat") },
   { path: "/history", label: "History", icon: Clock, match: (l: string) => l === "/history" },
 ];
 
@@ -228,6 +230,7 @@ function LandingPage() {
                     { icon: Code2, label: "InCode", desc: "Code generation with live preview", color: "text-green-500" },
                     { icon: Wand2, label: "Creative", desc: "Stories, poems, blog posts & more", color: "text-purple-500" },
                     { icon: Lightbulb, label: "Ideas", desc: "AI brainstorming for any topic", color: "text-amber-500" },
+                    { icon: MessageSquare, label: "XChat", desc: "Multi-turn AI conversations", color: "text-cyan-500" },
                     { icon: Zap, label: "Ultra", desc: "All modes running in parallel", color: "text-orange-500" },
                   ].map((feature) => (
                     <div key={feature.label} className="flex items-center gap-3 p-3 rounded-xl bg-background/50 hover:bg-background transition-colors">
@@ -254,6 +257,7 @@ function LandingPage() {
               { icon: Code2, label: "InCode", color: "text-green-500" },
               { icon: Wand2, label: "Creative", color: "text-purple-500" },
               { icon: Lightbulb, label: "Ideas", color: "text-amber-500" },
+              { icon: MessageSquare, label: "XChat", color: "text-cyan-500" },
               { icon: Zap, label: "Ultra", color: "text-orange-500" },
             ].map((f) => (
               <div key={f.label} className="flex items-center gap-2.5 p-3 rounded-xl bg-card border border-border">
@@ -282,6 +286,7 @@ function Router() {
       <Route path="/code" component={CodeGen} />
       <Route path="/creative" component={CreativeGen} />
       <Route path="/ideas" component={IdeaGen} />
+      <Route path="/xchat" component={XChat} />
       <Route path="/history" component={History} />
       <Route component={NotFound} />
     </Switch>
