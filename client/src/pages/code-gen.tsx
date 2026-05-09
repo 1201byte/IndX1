@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
-import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw, Eye, FileCode } from "lucide-react";
+import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw, Eye, FileCode, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -91,6 +91,45 @@ try {
 </html>`;
 }
 
+async function streamCodeGen(
+  body: object,
+  onChunk: (chunk: string) => void,
+  onDone: () => void,
+  onError: (msg: string) => void
+) {
+  const response = await fetch("/api/generate-code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("Code generation failed");
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response stream");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      try {
+        const event = JSON.parse(line.slice(6));
+        if (event.type === "code") onChunk(event.data);
+        else if (event.type === "done") onDone();
+        else if (event.type === "error") onError(event.data);
+      } catch {}
+    }
+  }
+}
+
 export default function CodeGen() {
   const [, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
@@ -98,6 +137,8 @@ export default function CodeGen() {
   const [language, setLanguage] = useState("JavaScript");
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<"code" | "preview">("code");
+  const [refinementInput, setRefinementInput] = useState("");
+  const refinementRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const codeRef = useRef<HTMLPreElement>(null);
 
@@ -133,55 +174,40 @@ export default function CodeGen() {
 
     setState({ loading: true, code: "", streaming: false, error: null });
     setViewMode("code");
+    setRefinementInput("");
 
     try {
-      const response = await fetch("/api/generate-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: prompt.trim(), language: language.toLowerCase() }),
-      });
-
-      if (!response.ok) throw new Error("Code generation failed");
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No response stream");
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      setState((prev) => ({ ...prev, loading: false, streaming: true }));
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const event = JSON.parse(line.slice(6));
-            if (event.type === "code") {
-              setState((prev) => ({ ...prev, code: prev.code + event.data }));
-            } else if (event.type === "done") {
-              setState((prev) => ({ ...prev, streaming: false }));
-            } else if (event.type === "error") {
-              setState((prev) => ({ ...prev, error: event.data, streaming: false }));
-            }
-          } catch {}
-        }
-      }
+      await streamCodeGen(
+        { prompt: prompt.trim(), language: language.toLowerCase() },
+        (chunk) => setState((prev) => ({ ...prev, loading: false, streaming: true, code: prev.code + chunk })),
+        () => setState((prev) => ({ ...prev, streaming: false })),
+        (msg) => setState((prev) => ({ ...prev, error: msg, streaming: false }))
+      );
     } catch {
-      setState((prev) => ({
-        ...prev,
-        loading: false,
-        streaming: false,
-        error: "Something went wrong. Please try again.",
-      }));
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
     }
   }, [prompt, language, state.loading]);
+
+  const handleRefine = useCallback(async () => {
+    if (!refinementInput.trim() || state.loading || !state.code) return;
+    const improvement = refinementInput.trim();
+    const previousCode = state.code;
+    setRefinementInput("");
+
+    setState({ loading: true, code: "", streaming: false, error: null });
+    setViewMode("code");
+
+    try {
+      await streamCodeGen(
+        { prompt: prompt.trim(), language: language.toLowerCase(), previousCode, improvement },
+        (chunk) => setState((prev) => ({ ...prev, loading: false, streaming: true, code: prev.code + chunk })),
+        () => setState((prev) => ({ ...prev, streaming: false })),
+        (msg) => setState((prev) => ({ ...prev, error: msg, streaming: false }))
+      );
+    } catch {
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
+    }
+  }, [refinementInput, state.code, state.loading, prompt, language]);
 
   const handleCopy = async () => {
     if (state.code) {
@@ -414,6 +440,36 @@ export default function CodeGen() {
                   </div>
                 )}
               </div>
+
+              {state.code && !state.streaming && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-3 flex gap-2 items-center"
+                >
+                  <div className="flex-1 relative">
+                    <input
+                      ref={refinementRef}
+                      value={refinementInput}
+                      onChange={(e) => setRefinementInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleRefine(); } }}
+                      placeholder="How would you like to improve this code?"
+                      className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+                      data-testid="input-code-refinement"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={handleRefine}
+                      disabled={!refinementInput.trim()}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7"
+                      data-testid="button-refine-code"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </motion.div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

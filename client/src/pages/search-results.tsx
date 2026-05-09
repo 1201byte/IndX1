@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation, useSearch } from "wouter";
-import { Search, Sparkles, ArrowLeft, ExternalLink, Copy, Check, RefreshCw, Globe, BookOpen } from "lucide-react";
+import { Search, Sparkles, ArrowLeft, ExternalLink, Copy, Check, RefreshCw, Globe, BookOpen, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { motion, AnimatePresence } from "framer-motion";
@@ -26,6 +26,7 @@ export default function SearchResults() {
   const initialQuery = params.get("q") || "";
   const [query, setQuery] = useState(initialQuery);
   const [searchInput, setSearchInput] = useState(initialQuery);
+  const [followUpInput, setFollowUpInput] = useState("");
   const [, navigate] = useLocation();
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -39,61 +40,73 @@ export default function SearchResults() {
     streaming: false,
   });
 
+  const streamSearch = useCallback(async (body: object) => {
+    const response = await fetch("/api/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error("Search failed");
+
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("No response stream");
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    setState((prev) => ({ ...prev, loading: false, streaming: true }));
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        try {
+          const event = JSON.parse(line.slice(6));
+          if (event.type === "sources") {
+            setState((prev) => ({ ...prev, sources: event.data }));
+          } else if (event.type === "answer") {
+            setState((prev) => ({ ...prev, answer: prev.answer + event.data }));
+          } else if (event.type === "done") {
+            setState((prev) => ({ ...prev, streaming: false }));
+          } else if (event.type === "error") {
+            setState((prev) => ({ ...prev, error: event.data, streaming: false }));
+          }
+        } catch {}
+      }
+    }
+  }, []);
+
   const performSearch = useCallback(async (q: string) => {
     if (!q.trim()) return;
+    setState({ loading: true, answer: "", sources: [], error: null, streaming: false });
+    setFollowUpInput("");
+    try {
+      await streamSearch({ query: q });
+    } catch {
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
+    }
+  }, [streamSearch]);
+
+  const handleFollowUp = useCallback(async () => {
+    if (!followUpInput.trim() || state.loading || !state.answer) return;
+    const followUp = followUpInput.trim();
+    const previousAnswer = state.answer;
+    setFollowUpInput("");
 
     setState({ loading: true, answer: "", sources: [], error: null, streaming: false });
 
     try {
-      const response = await fetch("/api/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q }),
-      });
-
-      if (!response.ok) throw new Error("Search failed");
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No response stream");
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      setState((prev) => ({ ...prev, loading: false, streaming: true }));
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const event = JSON.parse(line.slice(6));
-            if (event.type === "sources") {
-              setState((prev) => ({ ...prev, sources: event.data }));
-            } else if (event.type === "answer") {
-              setState((prev) => ({ ...prev, answer: prev.answer + event.data }));
-            } else if (event.type === "done") {
-              setState((prev) => ({ ...prev, streaming: false }));
-            } else if (event.type === "error") {
-              setState((prev) => ({ ...prev, error: event.data, streaming: false }));
-            }
-          } catch {}
-        }
-      }
-    } catch (err) {
-      setState((prev) => ({
-        ...prev,
-        loading: false,
-        streaming: false,
-        error: "Something went wrong. Please try again.",
-      }));
+      await streamSearch({ query, previousAnswer, followUp });
+    } catch {
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
     }
-  }, []);
+  }, [followUpInput, state.answer, state.loading, query, streamSearch]);
 
   useEffect(() => {
     if (initialQuery) {
@@ -307,6 +320,35 @@ export default function SearchResults() {
                       )}
                     </div>
                   </div>
+
+                  {state.answer && !state.streaming && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-3 flex gap-2 items-center"
+                    >
+                      <div className="flex-1 relative">
+                        <input
+                          value={followUpInput}
+                          onChange={(e) => setFollowUpInput(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleFollowUp(); } }}
+                          placeholder="Ask a follow-up question..."
+                          className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+                          data-testid="input-follow-up"
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={handleFollowUp}
+                          disabled={!followUpInput.trim()}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7"
+                          data-testid="button-follow-up"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </motion.div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

@@ -8,22 +8,30 @@ import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 
 const searchQuerySchema = z.object({
   query: z.string().min(1).max(500),
+  previousAnswer: z.string().optional(),
+  followUp: z.string().optional(),
 });
 
 const codeGenSchema = z.object({
   prompt: z.string().min(1).max(2000),
   language: z.string().min(1).max(50).default("javascript"),
+  previousCode: z.string().optional(),
+  improvement: z.string().optional(),
 });
 
 const creativeGenSchema = z.object({
   prompt: z.string().min(1).max(2000),
   format: z.string().min(1).max(50),
   tone: z.string().min(1).max(50),
+  previousContent: z.string().optional(),
+  improvement: z.string().optional(),
 });
 
 const ideaGenSchema = z.object({
   prompt: z.string().min(1).max(2000),
   category: z.string().min(1).max(50),
+  previousContent: z.string().optional(),
+  improvement: z.string().optional(),
 });
 
 const chatSchema = z.object({
@@ -113,11 +121,33 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ error: "A valid prompt, format, and tone are required" });
       }
-      const { prompt, format, tone } = parsed.data;
+      const { prompt, format, tone, previousContent, improvement } = parsed.data;
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
+
+      const creativeSystemPrompt = previousContent && improvement
+        ? `You are a brilliant creative writer. The user has this existing ${format} content written with a ${tone} tone:
+
+---
+${previousContent}
+---
+
+They want you to revise it based on this feedback: "${improvement}"
+
+Rules:
+- Rewrite the content incorporating the feedback
+- Maintain a ${tone} tone unless the feedback changes it
+- Output ONLY the revised content, no explanations or commentary`
+        : `You are a brilliant creative writer. Generate ${format} content with a ${tone} tone based on the user's description.
+
+Rules:
+- Write compelling, engaging, and original ${format} content
+- Maintain a consistent ${tone} tone throughout
+- Use vivid language, imagery, and creative techniques appropriate for ${format}
+- Structure the output appropriately for the format (e.g., stanzas for poetry, paragraphs for stories)
+- Output ONLY the creative content, no meta-commentary or explanations`;
 
       const stream = await openai.chat.completions.create({
         model: "gpt-5-mini",
@@ -125,18 +155,11 @@ export async function registerRoutes(
         messages: [
           {
             role: "system",
-            content: `You are a brilliant creative writer. Generate ${format} content with a ${tone} tone based on the user's description.
-
-Rules:
-- Write compelling, engaging, and original ${format} content
-- Maintain a consistent ${tone} tone throughout
-- Use vivid language, imagery, and creative techniques appropriate for ${format}
-- Structure the output appropriately for the format (e.g., stanzas for poetry, paragraphs for stories)
-- Output ONLY the creative content, no meta-commentary or explanations`
+            content: creativeSystemPrompt,
           },
           {
             role: "user",
-            content: prompt,
+            content: previousContent && improvement ? improvement : prompt,
           },
         ],
         stream: true,
@@ -173,11 +196,34 @@ Rules:
       if (!parsed.success) {
         return res.status(400).json({ error: "A valid prompt and language are required" });
       }
-      const { prompt, language } = parsed.data;
+      const { prompt, language, previousCode, improvement } = parsed.data;
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
+
+      const codeSystemPrompt = previousCode && improvement
+        ? `You are CodeX, an expert code generation assistant. The user has this existing ${language} code:
+
+\`\`\`
+${previousCode}
+\`\`\`
+
+They want you to improve it based on this feedback: "${improvement}"
+
+Rules:
+- Output ONLY the improved code, no markdown fences, no explanations
+- Apply the feedback precisely and produce a better version
+- Maintain the same language (${language}) and overall structure where appropriate
+- Follow ${language} best practices`
+        : `You are CodeX, an expert code generation assistant. Generate clean, production-ready ${language} code based on the user's description.
+
+Rules:
+- Output ONLY the code, no markdown fences, no explanations before or after
+- Write clean, well-structured, idiomatic ${language} code
+- Include brief inline comments for complex logic
+- Follow ${language} best practices and conventions
+- If the request is ambiguous, make reasonable assumptions and produce working code`;
 
       const stream = await openai.chat.completions.create({
         model: "gpt-5-mini",
@@ -185,18 +231,11 @@ Rules:
         messages: [
           {
             role: "system",
-            content: `You are CodeX, an expert code generation assistant. Generate clean, production-ready ${language} code based on the user's description.
-
-Rules:
-- Output ONLY the code, no markdown fences, no explanations before or after
-- Write clean, well-structured, idiomatic ${language} code
-- Include brief inline comments for complex logic
-- Follow ${language} best practices and conventions
-- If the request is ambiguous, make reasonable assumptions and produce working code`
+            content: codeSystemPrompt,
           },
           {
             role: "user",
-            content: prompt,
+            content: previousCode && improvement ? improvement : prompt,
           },
         ],
         stream: true,
@@ -233,26 +272,35 @@ Rules:
       if (!parsed.success) {
         return res.status(400).json({ error: "A valid search query is required" });
       }
-      const { query } = parsed.data;
+      const { query, previousAnswer, followUp } = parsed.data;
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      const sources = await searchWeb(query);
+      const isFollowUp = !!(previousAnswer && followUp);
+      const sources = isFollowUp ? [] : await searchWeb(query);
       res.write(`data: ${JSON.stringify({ type: "sources", data: sources })}\n\n`);
 
       const sourcesContext = sources.map((s, i) =>
         `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet}`
       ).join("\n\n");
 
-      const stream = await openai.chat.completions.create({
-        model: "gpt-5-mini",
-        max_completion_tokens: 8192,
-        messages: [
-          {
-            role: "system",
-            content: `You are IndX, an AI-powered search engine assistant. Your job is to provide comprehensive, accurate answers to user queries based on web research.
+      const searchSystemPrompt = isFollowUp
+        ? `You are IndX, an AI-powered search engine assistant. You previously answered a question about "${query}" with this response:
+
+---
+${previousAnswer}
+---
+
+The user has a follow-up comment or question: "${followUp}"
+
+Instructions:
+- Directly address the follow-up, building on your previous answer
+- Use markdown formatting: headers (##), bold (**text**), bullet points where appropriate
+- Be concise and focused on what the user specifically asked
+- Start directly with the response, no preamble`
+        : `You are IndX, an AI-powered search engine assistant. Your job is to provide comprehensive, accurate answers to user queries based on web research.
 
 Here are the web sources found for this query:
 
@@ -264,11 +312,19 @@ Instructions:
 - Be comprehensive but concise - aim for 200-400 words
 - Reference information naturally without explicit citation numbers
 - If the sources don't fully cover the topic, supplement with your knowledge but note this
-- Start directly with the answer, don't repeat the question`
+- Start directly with the answer, don't repeat the question`;
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: searchSystemPrompt,
           },
           {
             role: "user",
-            content: query,
+            content: isFollowUp ? followUp! : query,
           },
         ],
         stream: true,
@@ -639,19 +695,27 @@ Instructions:
       if (!parsed.success) {
         return res.status(400).json({ error: "A valid prompt and category are required" });
       }
-      const { prompt, category } = parsed.data;
+      const { prompt, category, previousContent, improvement } = parsed.data;
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      const stream = await openai.chat.completions.create({
-        model: "gpt-5-mini",
-        max_completion_tokens: 8192,
-        messages: [
-          {
-            role: "system",
-            content: `You are IdeaX, a brilliant brainstorming assistant specialized in generating innovative, actionable ideas. Generate ideas in the "${category}" category based on the user's description.
+      const ideasSystemPrompt = previousContent && improvement
+        ? `You are IdeaX, a brilliant brainstorming assistant. The user previously generated these "${category}" ideas:
+
+---
+${previousContent}
+---
+
+They want to refine or expand them with this feedback: "${improvement}"
+
+Rules:
+- Generate an improved set of 5-10 ideas based on the feedback
+- For each idea, provide a clear title and a brief explanation (2-3 sentences)
+- Format each idea as: **Idea Title** — Explanation
+- Output ONLY the ideas, no preamble or conclusion`
+        : `You are IdeaX, a brilliant brainstorming assistant specialized in generating innovative, actionable ideas. Generate ideas in the "${category}" category based on the user's description.
 
 Rules:
 - Generate 5-10 creative, well-thought-out ideas
@@ -660,11 +724,19 @@ Rules:
 - Ideas should be practical, innovative, and diverse
 - Consider different angles and perspectives
 - Order ideas from most impactful to most creative
-- Output ONLY the ideas, no preamble or conclusion`
+- Output ONLY the ideas, no preamble or conclusion`;
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-5-mini",
+        max_completion_tokens: 8192,
+        messages: [
+          {
+            role: "system",
+            content: ideasSystemPrompt,
           },
           {
             role: "user",
-            content: prompt,
+            content: previousContent && improvement ? improvement : prompt,
           },
         ],
         stream: true,

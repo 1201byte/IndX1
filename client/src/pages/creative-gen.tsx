@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Sparkles, Wand2, Copy, Check, Loader2, RefreshCw } from "lucide-react";
+import { Sparkles, Wand2, Copy, Check, Loader2, RefreshCw, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -41,6 +41,45 @@ interface GenState {
   error: string | null;
 }
 
+async function streamCreativeGen(
+  body: object,
+  onChunk: (chunk: string) => void,
+  onDone: () => void,
+  onError: (msg: string) => void
+) {
+  const response = await fetch("/api/generate-creative", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("Creative generation failed");
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("No response stream");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      try {
+        const event = JSON.parse(line.slice(6));
+        if (event.type === "content") onChunk(event.data);
+        else if (event.type === "done") onDone();
+        else if (event.type === "error") onError(event.data);
+      } catch {}
+    }
+  }
+}
+
 export default function CreativeGen() {
   const [, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
@@ -48,6 +87,7 @@ export default function CreativeGen() {
   const [format, setFormat] = useState("Story");
   const [tone, setTone] = useState("Professional");
   const [copied, setCopied] = useState(false);
+  const [refinementInput, setRefinementInput] = useState("");
   const { toast } = useToast();
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -69,59 +109,39 @@ export default function CreativeGen() {
     if (!prompt.trim() || state.loading) return;
 
     setState({ loading: true, content: "", streaming: false, error: null });
+    setRefinementInput("");
 
     try {
-      const response = await fetch("/api/generate-creative", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: prompt.trim(),
-          format: format.toLowerCase(),
-          tone: tone.toLowerCase(),
-        }),
-      });
-
-      if (!response.ok) throw new Error("Creative generation failed");
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No response stream");
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      setState((prev) => ({ ...prev, loading: false, streaming: true }));
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const event = JSON.parse(line.slice(6));
-            if (event.type === "content") {
-              setState((prev) => ({ ...prev, content: prev.content + event.data }));
-            } else if (event.type === "done") {
-              setState((prev) => ({ ...prev, streaming: false }));
-            } else if (event.type === "error") {
-              setState((prev) => ({ ...prev, error: event.data, streaming: false }));
-            }
-          } catch {}
-        }
-      }
+      await streamCreativeGen(
+        { prompt: prompt.trim(), format: format.toLowerCase(), tone: tone.toLowerCase() },
+        (chunk) => setState((prev) => ({ ...prev, loading: false, streaming: true, content: prev.content + chunk })),
+        () => setState((prev) => ({ ...prev, streaming: false })),
+        (msg) => setState((prev) => ({ ...prev, error: msg, streaming: false }))
+      );
     } catch {
-      setState((prev) => ({
-        ...prev,
-        loading: false,
-        streaming: false,
-        error: "Something went wrong. Please try again.",
-      }));
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
     }
   }, [prompt, format, tone, state.loading]);
+
+  const handleRefine = useCallback(async () => {
+    if (!refinementInput.trim() || state.loading || !state.content) return;
+    const improvement = refinementInput.trim();
+    const previousContent = state.content;
+    setRefinementInput("");
+
+    setState({ loading: true, content: "", streaming: false, error: null });
+
+    try {
+      await streamCreativeGen(
+        { prompt: prompt.trim(), format: format.toLowerCase(), tone: tone.toLowerCase(), previousContent, improvement },
+        (chunk) => setState((prev) => ({ ...prev, loading: false, streaming: true, content: prev.content + chunk })),
+        () => setState((prev) => ({ ...prev, streaming: false })),
+        (msg) => setState((prev) => ({ ...prev, error: msg, streaming: false }))
+      );
+    } catch {
+      setState((prev) => ({ ...prev, loading: false, streaming: false, error: "Something went wrong. Please try again." }));
+    }
+  }, [refinementInput, state.content, state.loading, prompt, format, tone]);
 
   const handleCopy = async () => {
     if (state.content) {
@@ -239,7 +259,7 @@ export default function CreativeGen() {
                   key={s}
                   onClick={() => setPrompt(s)}
                   className="px-3 py-2 rounded-lg bg-card border border-border text-sm text-muted-foreground hover:text-foreground text-left transition-colors cursor-pointer"
-                  data-testid={`button-creative-suggestion`}
+                  data-testid="button-creative-suggestion"
                 >
                   {s}
                 </button>
@@ -337,6 +357,35 @@ export default function CreativeGen() {
                   {state.streaming && <span className="inline-block w-2 h-4 bg-primary/60 animate-pulse ml-0.5" />}
                 </div>
               </div>
+
+              {state.content && !state.streaming && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-3 flex gap-2 items-center"
+                >
+                  <div className="flex-1 relative">
+                    <input
+                      value={refinementInput}
+                      onChange={(e) => setRefinementInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleRefine(); } }}
+                      placeholder="How would you like to improve this?"
+                      className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+                      data-testid="input-creative-refinement"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={handleRefine}
+                      disabled={!refinementInput.trim()}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7"
+                      data-testid="button-refine-creative"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </motion.div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
