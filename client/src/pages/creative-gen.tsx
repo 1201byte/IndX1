@@ -27,6 +27,13 @@ const tones = [
   "Whimsical",
 ];
 
+const suggestions = [
+  "A short story about a time traveler who can only go forward 5 minutes",
+  "A poem about the beauty of a rainy afternoon",
+  "A witty blog post about why cats rule the internet",
+  "An inspiring speech for a graduation ceremony",
+];
+
 interface GenState {
   loading: boolean;
   content: string;
@@ -172,7 +179,7 @@ export default function CreativeGen() {
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe what you want to create..."
+            placeholder=""
             rows={3}
             className="w-full rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-sm p-4 resize-none"
             data-testid="input-creative-prompt"
@@ -242,6 +249,24 @@ export default function CreativeGen() {
             </Button>
           </div>
         </form>
+
+        {!state.content && !state.loading && !state.error && (
+          <div className="mb-6">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
+            <div className="flex flex-col gap-2">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setPrompt(s)}
+                  className="px-3 py-2 rounded-lg bg-card border border-border text-sm text-muted-foreground hover:text-foreground text-left transition-colors cursor-pointer"
+                  data-testid="button-creative-suggestion"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           {state.loading && (
@@ -344,7 +369,7 @@ export default function CreativeGen() {
                       value={refinementInput}
                       onChange={(e) => setRefinementInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleRefine(); } }}
-                      placeholder="How would you like to improve this?"
+                      placeholder=""
                       className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
                       data-testid="input-creative-refinement"
                     />

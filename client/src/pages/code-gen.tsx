@@ -20,6 +20,13 @@ const languages = [
 
 const previewableLangs = ["html/css", "javascript", "react", "typescript"];
 
+const suggestions = [
+  "A REST API with Express and CRUD endpoints",
+  "A React hook for debounced search",
+  "A Python script to parse CSV files",
+  "A SQL query to find duplicate records",
+];
+
 interface GenState {
   loading: boolean;
   code: string;
@@ -238,7 +245,7 @@ export default function CodeGen() {
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe the code you want to generate..."
+            placeholder=""
             rows={3}
             className="w-full rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-sm p-4 resize-none"
             data-testid="input-code-prompt"
@@ -283,6 +290,24 @@ export default function CodeGen() {
             </Button>
           </div>
         </form>
+
+        {!state.code && !state.loading && !state.error && (
+          <div className="mb-6">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setPrompt(s)}
+                  className="px-3 py-1.5 rounded-lg bg-card border border-border text-sm text-muted-foreground hover-elevate active-elevate-2 transition-colors cursor-pointer"
+                  data-testid={`button-code-suggestion-${s.slice(0, 15).replace(/\s+/g, '-').toLowerCase()}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           {state.loading && (
@@ -428,7 +453,7 @@ export default function CodeGen() {
                       value={refinementInput}
                       onChange={(e) => setRefinementInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleRefine(); } }}
-                      placeholder="How would you like to improve this code?"
+                      placeholder=""
                       className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
                       data-testid="input-code-refinement"
                     />

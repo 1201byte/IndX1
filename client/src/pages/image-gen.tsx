@@ -62,6 +62,13 @@ export default function ImageGen() {
     toast({ title: "Image downloaded" });
   };
 
+  const suggestions = [
+    "A futuristic city at sunset with flying cars",
+    "A cozy cabin in snowy mountains",
+    "An astronaut riding a horse on Mars",
+    "A magical forest with glowing mushrooms",
+  ];
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
@@ -90,9 +97,7 @@ export default function ImageGen() {
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder={sdPrompt
-                ? "1girl, long red hair, (cinematic lighting:1.3), forest, [blurry, lowres], BREAK ultra detailed, 8k"
-                : "Describe the image you want to create..."}
+              placeholder=""
               rows={3}
               className="w-full rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-sm p-4 resize-none"
               data-testid="input-image-prompt"
@@ -154,6 +159,24 @@ export default function ImageGen() {
             </Button>
           </div>
         </form>
+
+        {!imageData && !loading && !error && (
+          <div className="mb-6">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setPrompt(s)}
+                  className="px-3 py-1.5 rounded-lg bg-card border border-border text-sm text-muted-foreground hover-elevate active-elevate-2 transition-colors cursor-pointer"
+                  data-testid={`button-suggestion-${s.slice(0, 20).replace(/\s+/g, '-').toLowerCase()}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           {loading && (

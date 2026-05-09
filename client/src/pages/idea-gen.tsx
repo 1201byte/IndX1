@@ -16,6 +16,13 @@ const categories = [
   "Education",
 ];
 
+const suggestions = [
+  "A mobile app that helps people reduce screen time",
+  "Ways to monetize a newsletter with 10k subscribers",
+  "Innovative features for a fitness tracking app",
+  "Creative marketing strategies for a local bakery",
+];
+
 interface GenState {
   loading: boolean;
   content: string;
@@ -150,7 +157,7 @@ export default function IdeaGen() {
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe what you want ideas about..."
+              placeholder=""
               rows={3}
               className="w-full rounded-xl bg-card border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 resize-none"
               data-testid="input-idea-prompt"
@@ -176,6 +183,20 @@ export default function IdeaGen() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setPrompt(s)}
+                className="px-3 py-1.5 rounded-lg bg-muted text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                data-testid={`button-suggestion-${s.slice(0, 20).replace(/\s+/g, '-').toLowerCase()}`}
+              >
+                {s}
+              </button>
+            ))}
           </div>
 
           <Button
@@ -268,7 +289,7 @@ export default function IdeaGen() {
                       value={refinementInput}
                       onChange={(e) => setRefinementInput(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleRefine(); } }}
-                      placeholder="How would you like to refine these ideas?"
+                      placeholder=""
                       className="w-full rounded-xl bg-card border border-border px-4 py-2.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/50 transition-all"
                       data-testid="input-ideas-refinement"
                     />
