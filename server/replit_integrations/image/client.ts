@@ -67,6 +67,8 @@ export async function generateImageB64(
     height: String(height),
     seed: String(seed),
     nologo: "true",
+    model: "flux",
+    enhance: "true",
   });
   if (negative) params.set("negative_prompt", negative);
 
