@@ -39,10 +39,12 @@ const chatSchema = z.object({
   conversationId: z.number().optional(),
 });
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+function getOpenAI() {
+  return new OpenAI({
+    apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+}
 
 interface WebSearchResult {
   title: string;
@@ -52,7 +54,7 @@ interface WebSearchResult {
 
 async function searchWeb(query: string): Promise<WebSearchResult[]> {
   try {
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAI().chat.completions.create({
       model: "gpt-5-mini",
       max_completion_tokens: 4096,
       messages: [
@@ -149,7 +151,7 @@ Rules:
 - Structure the output appropriately for the format (e.g., stanzas for poetry, paragraphs for stories)
 - Output ONLY the creative content, no meta-commentary or explanations`;
 
-      const stream = await openai.chat.completions.create({
+      const stream = await getOpenAI().chat.completions.create({
         model: "gpt-5-mini",
         max_completion_tokens: 8192,
         messages: [
@@ -225,7 +227,7 @@ Rules:
 - Follow ${language} best practices and conventions
 - If the request is ambiguous, make reasonable assumptions and produce working code`;
 
-      const stream = await openai.chat.completions.create({
+      const stream = await getOpenAI().chat.completions.create({
         model: "gpt-5-mini",
         max_completion_tokens: 8192,
         messages: [
@@ -314,7 +316,7 @@ Instructions:
 - If the sources don't fully cover the topic, supplement with your knowledge but note this
 - Start directly with the answer, don't repeat the question`;
 
-      const stream = await openai.chat.completions.create({
+      const stream = await getOpenAI().chat.completions.create({
         model: "gpt-5-mini",
         max_completion_tokens: 8192,
         messages: [
@@ -487,7 +489,7 @@ Instructions:
             `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet}`
           ).join("\n\n");
 
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5-mini",
             max_completion_tokens: 4096,
             messages: [
@@ -519,7 +521,7 @@ Instructions:
 
       const codePromise = (async () => {
         try {
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5-mini",
             max_completion_tokens: 4096,
             messages: [
@@ -551,7 +553,7 @@ Instructions:
 
       const creativePromise = (async () => {
         try {
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5-mini",
             max_completion_tokens: 4096,
             messages: [
@@ -606,7 +608,7 @@ Instructions:
 
       const ideasPromise = (async () => {
         try {
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5-mini",
             max_completion_tokens: 4096,
             messages: [
@@ -638,7 +640,7 @@ Instructions:
 
       const chatPromise = (async () => {
         try {
-          const stream = await openai.chat.completions.create({
+          const stream = await getOpenAI().chat.completions.create({
             model: "gpt-5-mini",
             max_completion_tokens: 4096,
             messages: [
@@ -726,7 +728,7 @@ Rules:
 - Order ideas from most impactful to most creative
 - Output ONLY the ideas, no preamble or conclusion`;
 
-      const stream = await openai.chat.completions.create({
+      const stream = await getOpenAI().chat.completions.create({
         model: "gpt-5-mini",
         max_completion_tokens: 8192,
         messages: [
@@ -853,7 +855,7 @@ Rules:
 
       history.push({ role: "user", content: message });
 
-      const stream = await openai.chat.completions.create({
+      const stream = await getOpenAI().chat.completions.create({
         model: "gpt-5-mini",
         max_completion_tokens: 8192,
         messages: [
