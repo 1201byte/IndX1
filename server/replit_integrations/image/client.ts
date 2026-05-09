@@ -44,9 +44,10 @@ async function enhancePrompt(userPrompt: string): Promise<string> {
 
 export async function generateImageB64(
   prompt: string,
-  size: string = "1024x1024"
+  size: string = "1024x1024",
+  sdPrompt: boolean = false
 ): Promise<string> {
-  const enhancedPrompt = await enhancePrompt(prompt);
+  const enhancedPrompt = sdPrompt ? await enhancePrompt(prompt) : prompt;
   const [w, h] = size.split("x").map(Number);
   const width = w || 1024;
   const height = h || 1024;

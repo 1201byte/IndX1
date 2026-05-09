@@ -12,6 +12,7 @@ export default function ImageGen() {
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
   const [prompt, setPrompt] = useState(urlPrompt);
   const [size, setSize] = useState<ImageSize>("1024x1024");
+  const [sdPrompt, setSdPrompt] = useState(false);
   const [loading, setLoading] = useState(false);
   const [imageData, setImageData] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export default function ImageGen() {
       const response = await fetch("/api/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: prompt.trim(), size }),
+        body: JSON.stringify({ prompt: prompt.trim(), size, sdPrompt }),
       });
 
       if (!response.ok) {
@@ -102,6 +103,19 @@ export default function ImageGen() {
               data-testid="input-image-prompt"
             />
           </div>
+
+          <label className="flex items-center gap-2 cursor-pointer select-none w-fit" data-testid="label-sd-prompt">
+            <input
+              type="checkbox"
+              checked={sdPrompt}
+              onChange={(e) => setSdPrompt(e.target.checked)}
+              className="w-4 h-4 rounded border-border accent-primary cursor-pointer"
+              data-testid="checkbox-sd-prompt"
+            />
+            <span className="text-xs text-muted-foreground">
+              Enhance prompt (Stable Diffusion style)
+            </span>
+          </label>
 
           <div className="flex items-center gap-3">
             <div className="flex gap-2">
