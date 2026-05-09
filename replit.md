@@ -5,7 +5,7 @@ IndX is a Progressive Web App (PWA) that searches web references and uses AI to 
 
 ## Architecture
 - **Frontend**: React + TypeScript, Vite, TailwindCSS, shadcn/ui, Framer Motion, wouter routing
-- **Backend**: Express.js, OpenAI (via Replit AI Integrations), PostgreSQL (Drizzle ORM)
+- **Backend**: Express.js, Google Gemini (text via OpenAI-compatible endpoint, model `gemini-2.5-flash`), Pollinations.ai (free image generation), PostgreSQL (Drizzle ORM)
 - **Auth**: Replit Auth (OpenID Connect) via passport, express-session, connect-pg-simple
 - **PWA**: Service worker, manifest.json, installable
 

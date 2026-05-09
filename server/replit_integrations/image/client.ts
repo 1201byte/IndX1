@@ -1,58 +1,17 @@
-import fs from "node:fs";
-import OpenAI, { toFile } from "openai";
-import { Buffer } from "node:buffer";
-
-export const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
-/**
- * Generate an image and return as Buffer.
- * Uses gpt-image-1 model via Replit AI Integrations.
- */
-export async function generateImageBuffer(
+export async function generateImageB64(
   prompt: string,
-  size: "1024x1024" | "512x512" | "256x256" = "1024x1024"
-): Promise<Buffer> {
-  const response = await openai.images.generate({
-    model: "gpt-image-1",
-    prompt,
-    size,
-  });
-  const base64 = response.data[0]?.b64_json ?? "";
-  return Buffer.from(base64, "base64");
-}
+  size: string = "1024x1024"
+): Promise<string> {
+  const [w, h] = size.split("x").map(Number);
+  const width = w || 1024;
+  const height = h || 1024;
+  const seed = Math.floor(Math.random() * 1_000_000);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&seed=${seed}&nologo=true`;
 
-/**
- * Edit/combine multiple images into a composite.
- * Uses gpt-image-1 model via Replit AI Integrations.
- */
-export async function editImages(
-  imageFiles: string[],
-  prompt: string,
-  outputPath?: string
-): Promise<Buffer> {
-  const images = await Promise.all(
-    imageFiles.map((file) =>
-      toFile(fs.createReadStream(file), file, {
-        type: "image/png",
-      })
-    )
-  );
-
-  const response = await openai.images.edit({
-    model: "gpt-image-1",
-    image: images,
-    prompt,
-  });
-
-  const imageBase64 = response.data[0]?.b64_json ?? "";
-  const imageBytes = Buffer.from(imageBase64, "base64");
-
-  if (outputPath) {
-    fs.writeFileSync(outputPath, imageBytes);
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Image generation failed: ${response.status}`);
   }
-
-  return imageBytes;
+  const buffer = Buffer.from(await response.arrayBuffer());
+  return buffer.toString("base64");
 }
-

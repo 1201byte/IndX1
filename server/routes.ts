@@ -41,7 +41,8 @@ const chatSchema = z.object({
 
 function getOpenAI() {
   return new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY,
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
   });
 }
 
@@ -54,7 +55,7 @@ interface WebSearchResult {
 async function searchWeb(query: string): Promise<WebSearchResult[]> {
   try {
     const response = await getOpenAI().chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gemini-2.5-flash",
       max_completion_tokens: 4096,
       messages: [
         {
@@ -151,7 +152,7 @@ Rules:
 - Output ONLY the creative content, no meta-commentary or explanations`;
 
       const stream = await getOpenAI().chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gemini-2.5-flash",
         max_completion_tokens: 8192,
         messages: [
           {
@@ -227,7 +228,7 @@ Rules:
 - If the request is ambiguous, make reasonable assumptions and produce working code`;
 
       const stream = await getOpenAI().chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gemini-2.5-flash",
         max_completion_tokens: 8192,
         messages: [
           {
@@ -316,7 +317,7 @@ Instructions:
 - Start directly with the answer, don't repeat the question`;
 
       const stream = await getOpenAI().chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gemini-2.5-flash",
         max_completion_tokens: 8192,
         messages: [
           {
@@ -489,7 +490,7 @@ Instructions:
           ).join("\n\n");
 
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5-mini",
+            model: "gemini-2.5-flash",
             max_completion_tokens: 4096,
             messages: [
               {
@@ -521,7 +522,7 @@ Instructions:
       const codePromise = (async () => {
         try {
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5-mini",
+            model: "gemini-2.5-flash",
             max_completion_tokens: 4096,
             messages: [
               {
@@ -553,7 +554,7 @@ Instructions:
       const creativePromise = (async () => {
         try {
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5-mini",
+            model: "gemini-2.5-flash",
             max_completion_tokens: 4096,
             messages: [
               {
@@ -584,17 +585,9 @@ Instructions:
 
       const imagePromise = (async () => {
         try {
-          const { openai: imgOpenai } = await import("./replit_integrations/image/client");
-          const response = await imgOpenai.images.generate({
-            model: "gpt-image-1",
-            prompt: query,
-            n: 1,
-            size: "1024x1024",
-          });
-
-          const imageData = response.data[0];
-          const b64 = imageData.b64_json || "";
-          const imgSrc = b64 ? `data:image/png;base64,${b64}` : imageData.url || "";
+          const { generateImageB64 } = await import("./replit_integrations/image/client");
+          const b64 = await generateImageB64(query);
+          const imgSrc = `data:image/png;base64,${b64}`;
 
           await storage.createImageGeneration({ prompt: query, size: "1024x1024", imageData: imgSrc });
 
@@ -608,7 +601,7 @@ Instructions:
       const ideasPromise = (async () => {
         try {
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5-mini",
+            model: "gemini-2.5-flash",
             max_completion_tokens: 4096,
             messages: [
               {
@@ -640,7 +633,7 @@ Instructions:
       const chatPromise = (async () => {
         try {
           const stream = await getOpenAI().chat.completions.create({
-            model: "gpt-5-mini",
+            model: "gemini-2.5-flash",
             max_completion_tokens: 4096,
             messages: [
               {
@@ -728,7 +721,7 @@ Rules:
 - Output ONLY the ideas, no preamble or conclusion`;
 
       const stream = await getOpenAI().chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gemini-2.5-flash",
         max_completion_tokens: 8192,
         messages: [
           {
@@ -855,7 +848,7 @@ Rules:
       history.push({ role: "user", content: message });
 
       const stream = await getOpenAI().chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gemini-2.5-flash",
         max_completion_tokens: 8192,
         messages: [
           {
