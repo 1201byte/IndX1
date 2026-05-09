@@ -76,10 +76,14 @@ ${code}
   }
 
   if (lang === "react" || lang === "typescript") {
-    const hasRender = /ReactDOM\.(render|createRoot)/.test(code);
-    const componentMatch = code.match(/(?:function|const)\s+([A-Z][A-Za-z0-9_]*)/);
+    let cleaned = code
+      .replace(/^\s*import\s+[^;]+;?\s*$/gm, "")
+      .replace(/^\s*export\s+default\s+/gm, "")
+      .replace(/^\s*export\s+/gm, "");
+    const hasRender = /ReactDOM\.(render|createRoot)/.test(cleaned);
+    const componentMatch = cleaned.match(/(?:function|const|class)\s+([A-Z][A-Za-z0-9_]*)/);
     const autoRender = !hasRender && componentMatch
-      ? `\nconst __root = ReactDOM.createRoot(document.getElementById('root'));\n__root.render(<${componentMatch[1]} />);`
+      ? `\nReactDOM.createRoot(document.getElementById('root')).render(React.createElement(${componentMatch[1]}));`
       : "";
     const presetType = lang === "typescript" ? "typescript,react" : "react";
     return `<!DOCTYPE html>
@@ -95,8 +99,8 @@ ${code}
 <body>
   ${errorHandler}
   <div id="root"></div>
-  <script type="text/babel" data-presets="${presetType}" data-type="module">
-${code}
+  <script type="text/babel" data-presets="${presetType}">
+${cleaned}
 ${autoRender}
   <\/script>
 </body>
