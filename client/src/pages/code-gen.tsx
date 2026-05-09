@@ -112,13 +112,46 @@ ${autoRender}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>${baseStyles}</style>
+  <style>${baseStyles}
+    #__console { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.55; }
+    #__console .log-line { padding: 4px 8px; border-bottom: 1px solid #f1f1f1; white-space: pre-wrap; word-break: break-word; }
+    #__console .log-error { color: #c53030; background: #fff5f5; }
+    #__console .log-warn { color: #b7791f; background: #fffbeb; }
+    #__empty { color: #6b7280; font-size: 13px; padding: 12px; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 8px; }
+  </style>
 </head>
 <body>
   ${errorHandler}
   <div id="root"></div>
+  <div id="__console"></div>
   <script>
+    (function(){
+      var box = document.getElementById('__console');
+      function fmt(a){ try { return typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a); } catch(e){ return String(a); } }
+      function add(cls, args){ var d = document.createElement('div'); d.className = 'log-line ' + cls; d.textContent = Array.from(args).map(fmt).join(' '); box.appendChild(d); }
+      var orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
+      console.log = function(){ add('log-info', arguments); orig.log.apply(console, arguments); };
+      console.info = function(){ add('log-info', arguments); orig.info.apply(console, arguments); };
+      console.warn = function(){ add('log-warn', arguments); orig.warn.apply(console, arguments); };
+      console.error = function(){ add('log-error', arguments); orig.error.apply(console, arguments); };
+    })();
+  <\/script>
+  <script>
+    try {
 ${code}
+    } catch(e) {
+      console.error(e && e.message ? e.message : e);
+    }
+    (function(){
+      var root = document.getElementById('root');
+      var box = document.getElementById('__console');
+      if (!root.innerHTML.trim() && !box.innerHTML.trim()) {
+        var msg = document.createElement('div');
+        msg.id = '__empty';
+        msg.textContent = 'Script ran successfully, but produced no visible output. Add console.log(...) or DOM updates to #root to see results.';
+        document.body.appendChild(msg);
+      }
+    })();
   <\/script>
 </body>
 </html>`;
