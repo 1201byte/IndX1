@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
-import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw, Eye, FileCode, ArrowRight } from "lucide-react";
+import { Code2, Sparkles, Copy, Check, Loader2, RefreshCw, Eye, FileCode, ArrowRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -287,7 +287,7 @@ export default function CodeGen() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
-        <div className="max-w-4xl mx-auto flex items-center gap-3 px-4 py-3">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
           <button
             onClick={() => navigate("/")}
             className="flex items-center gap-1.5 cursor-pointer"
@@ -298,6 +298,15 @@ export default function CodeGen() {
               Ind<span className="text-primary">X</span>
             </span>
           </button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/history?tab=code")}
+            data-testid="button-history-code"
+          >
+            <Clock className="w-3.5 h-3.5 mr-1.5" />
+            History
+          </Button>
         </div>
       </header>
 

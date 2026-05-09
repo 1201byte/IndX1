@@ -20,10 +20,16 @@ const tabs: { id: TabId; label: string; icon: typeof Search }[] = [
   { id: "chats", label: "Chats", icon: MessageSquare },
 ];
 
+const validTabs: TabId[] = ["searches", "images", "code", "creative", "ideas", "chats"];
+
 export default function History() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<TabId>("searches");
+  const initialTab = (() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as TabId | null;
+    return t && validTabs.includes(t) ? t : "searches";
+  })();
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   const { data: searches, isLoading: searchesLoading } = useQuery<SearchType[]>({
     queryKey: ["/api/searches"],

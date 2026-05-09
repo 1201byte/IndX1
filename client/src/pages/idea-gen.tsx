@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Lightbulb, Copy, Check, Loader2, RefreshCw, ArrowRight } from "lucide-react";
+import { Lightbulb, Copy, Check, Loader2, RefreshCw, ArrowRight, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -141,14 +141,25 @@ export default function IdeaGen() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
-            <Lightbulb className="w-5 h-5 text-amber-500" />
+        <div className="flex items-center justify-between gap-3 mb-8">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+              <Lightbulb className="w-5 h-5 text-amber-500" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold" data-testid="text-ideas-title">Ideas</h1>
+              <p className="text-xs text-muted-foreground">AI-powered brainstorming for any topic</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold" data-testid="text-ideas-title">Ideas</h1>
-            <p className="text-xs text-muted-foreground">AI-powered brainstorming for any topic</p>
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/history?tab=ideas")}
+            data-testid="button-history-ideas"
+          >
+            <Clock className="w-3.5 h-3.5 mr-1.5" />
+            History
+          </Button>
         </div>
 
         <form onSubmit={handleGenerate} className="space-y-5">

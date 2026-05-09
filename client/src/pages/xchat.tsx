@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
-import { MessageSquare, Send, Loader2, Plus, User, Bot, Copy, Check } from "lucide-react";
+import { MessageSquare, Send, Loader2, Plus, User, Bot, Copy, Check, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -177,15 +177,26 @@ export default function XChat() {
               <p className="text-xs text-muted-foreground">AI conversation assistant</p>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleNewChat}
-            data-testid="button-new-chat"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            New Chat
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/history?tab=chats")}
+              data-testid="button-history-chat"
+            >
+              <Clock className="w-3.5 h-3.5 mr-1.5" />
+              History
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleNewChat}
+              data-testid="button-new-chat"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              New Chat
+            </Button>
+          </div>
         </div>
 
         {messages.length === 0 && !loading ? (
