@@ -34,11 +34,32 @@ interface GenState {
   error: string | null;
 }
 
-function buildPreviewHtml(code: string, language: string): string {
+function stripCodeFences(code: string): string {
+  let c = code.trim();
+  const fence = c.match(/^```[a-zA-Z0-9_+-]*\n([\s\S]*?)\n?```$/);
+  if (fence) return fence[1].trim();
+  c = c.replace(/^```[a-zA-Z0-9_+-]*\n?/, "");
+  c = c.replace(/\n?```\s*$/, "");
+  return c.trim();
+}
+
+const baseStyles = `*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; background: #fff; color: #1a1a1a; }
+#root { min-height: 100px; }`;
+
+const errorHandler = `<script>
+window.addEventListener('error', function(e) {
+  var root = document.getElementById('root') || document.body;
+  root.innerHTML = '<pre style="color:#e53e3e;font-size:13px;padding:12px;background:#fff5f5;border-radius:8px;border:1px solid #fed7d7;white-space:pre-wrap">' + (e.message || e.error) + '</pre>';
+});
+</script>`;
+
+function buildPreviewHtml(rawCode: string, language: string): string {
   const lang = language.toLowerCase();
+  const code = stripCodeFences(rawCode);
 
   if (lang === "html/css") {
-    if (code.trim().toLowerCase().startsWith("<!doctype") || code.trim().toLowerCase().startsWith("<html")) {
+    if (code.toLowerCase().startsWith("<!doctype") || code.toLowerCase().startsWith("<html")) {
       return code;
     }
     return `<!DOCTYPE html>
@@ -46,10 +67,7 @@ function buildPreviewHtml(code: string, language: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; background: #fff; color: #1a1a1a; }
-  </style>
+  <style>${baseStyles}</style>
 </head>
 <body>
 ${code}
@@ -57,36 +75,47 @@ ${code}
 </html>`;
   }
 
-  const wrappedJs = lang === "javascript" || lang === "typescript"
-    ? code
-    : `
-// React-style code rendered inline
-try {
-  ${code}
-} catch(e) {
-  document.getElementById('root').innerHTML = '<pre style="color:red">' + e.message + '</pre>';
-}`;
+  if (lang === "react" || lang === "typescript") {
+    const hasRender = /ReactDOM\.(render|createRoot)/.test(code);
+    const componentMatch = code.match(/(?:function|const)\s+([A-Z][A-Za-z0-9_]*)/);
+    const autoRender = !hasRender && componentMatch
+      ? `\nconst __root = ReactDOM.createRoot(document.getElementById('root'));\n__root.render(<${componentMatch[1]} />);`
+      : "";
+    const presetType = lang === "typescript" ? "typescript,react" : "react";
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>${baseStyles}</style>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"><\/script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"><\/script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"><\/script>
+</head>
+<body>
+  ${errorHandler}
+  <div id="root"></div>
+  <script type="text/babel" data-presets="${presetType}" data-type="module">
+${code}
+${autoRender}
+  <\/script>
+</body>
+</html>`;
+  }
 
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, sans-serif; padding: 16px; background: #fff; color: #1a1a1a; }
-    #root { min-height: 100px; }
-  </style>
+  <style>${baseStyles}</style>
 </head>
 <body>
+  ${errorHandler}
   <div id="root"></div>
   <script>
-    try {
-      ${wrappedJs}
-    } catch(e) {
-      document.getElementById('root').innerHTML = '<pre style="color:#e53e3e;font-size:13px;padding:12px;background:#fff5f5;border-radius:8px;border:1px solid #fed7d7">' + e.message + '</pre>';
-    }
-  </script>
+${code}
+  <\/script>
 </body>
 </html>`;
 }
