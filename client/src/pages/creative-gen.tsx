@@ -27,13 +27,6 @@ const tones = [
   "Whimsical",
 ];
 
-const suggestions = [
-  "A short story about a time traveler who can only go forward 5 minutes",
-  "A poem about the beauty of a rainy afternoon",
-  "A witty blog post about why cats rule the internet",
-  "An inspiring speech for a graduation ceremony",
-];
-
 interface GenState {
   loading: boolean;
   content: string;
@@ -249,24 +242,6 @@ export default function CreativeGen() {
             </Button>
           </div>
         </form>
-
-        {!state.content && !state.loading && !state.error && (
-          <div className="mb-6">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
-            <div className="flex flex-col gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setPrompt(s)}
-                  className="px-3 py-2 rounded-lg bg-card border border-border text-sm text-muted-foreground hover:text-foreground text-left transition-colors cursor-pointer"
-                  data-testid="button-creative-suggestion"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         <AnimatePresence mode="wait">
           {state.loading && (

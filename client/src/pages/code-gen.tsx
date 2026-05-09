@@ -20,13 +20,6 @@ const languages = [
 
 const previewableLangs = ["html/css", "javascript", "react", "typescript"];
 
-const suggestions = [
-  "A REST API with Express and CRUD endpoints",
-  "A React hook for debounced search",
-  "A Python script to parse CSV files",
-  "A SQL query to find duplicate records",
-];
-
 interface GenState {
   loading: boolean;
   code: string;
@@ -290,24 +283,6 @@ export default function CodeGen() {
             </Button>
           </div>
         </form>
-
-        {!state.code && !state.loading && !state.error && (
-          <div className="mb-6">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
-            <div className="flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setPrompt(s)}
-                  className="px-3 py-1.5 rounded-lg bg-card border border-border text-sm text-muted-foreground hover-elevate active-elevate-2 transition-colors cursor-pointer"
-                  data-testid={`button-code-suggestion-${s.slice(0, 15).replace(/\s+/g, '-').toLowerCase()}`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         <AnimatePresence mode="wait">
           {state.loading && (

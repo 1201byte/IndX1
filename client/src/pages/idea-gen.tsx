@@ -16,13 +16,6 @@ const categories = [
   "Education",
 ];
 
-const suggestions = [
-  "A mobile app that helps people reduce screen time",
-  "Ways to monetize a newsletter with 10k subscribers",
-  "Innovative features for a fitness tracking app",
-  "Creative marketing strategies for a local bakery",
-];
-
 interface GenState {
   loading: boolean;
   content: string;
@@ -183,20 +176,6 @@ export default function IdeaGen() {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setPrompt(s)}
-                className="px-3 py-1.5 rounded-lg bg-muted text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                data-testid={`button-suggestion-${s.slice(0, 20).replace(/\s+/g, '-').toLowerCase()}`}
-              >
-                {s}
-              </button>
-            ))}
           </div>
 
           <Button

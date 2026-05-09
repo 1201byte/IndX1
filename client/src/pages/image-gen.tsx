@@ -62,13 +62,6 @@ export default function ImageGen() {
     toast({ title: "Image downloaded" });
   };
 
-  const suggestions = [
-    "A futuristic city at sunset with flying cars",
-    "A cozy cabin in snowy mountains",
-    "An astronaut riding a horse on Mars",
-    "A magical forest with glowing mushrooms",
-  ];
-
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
@@ -161,24 +154,6 @@ export default function ImageGen() {
             </Button>
           </div>
         </form>
-
-        {!imageData && !loading && !error && (
-          <div className="mb-6">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3 block">Try these</span>
-            <div className="flex flex-wrap gap-2">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setPrompt(s)}
-                  className="px-3 py-1.5 rounded-lg bg-card border border-border text-sm text-muted-foreground hover-elevate active-elevate-2 transition-colors cursor-pointer"
-                  data-testid={`button-suggestion-${s.slice(0, 20).replace(/\s+/g, '-').toLowerCase()}`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         <AnimatePresence mode="wait">
           {loading && (
