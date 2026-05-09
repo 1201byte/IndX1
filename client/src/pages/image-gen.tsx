@@ -97,7 +97,9 @@ export default function ImageGen() {
             <textarea
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the image you want to create..."
+              placeholder={sdPrompt
+                ? "1girl, long red hair, (cinematic lighting:1.3), forest, [blurry, lowres], BREAK ultra detailed, 8k"
+                : "Describe the image you want to create..."}
               rows={3}
               className="w-full rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all text-sm p-4 resize-none"
               data-testid="input-image-prompt"
@@ -113,7 +115,7 @@ export default function ImageGen() {
               data-testid="checkbox-sd-prompt"
             />
             <span className="text-xs text-muted-foreground">
-              Enhance prompt (Stable Diffusion style)
+              SD prompt syntax (weights, [negatives], BREAK)
             </span>
           </label>
 
