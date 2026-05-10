@@ -70,7 +70,7 @@ async function streamIdeaGen(
 }
 
 export default function IdeaGen() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
   const [prompt, setPrompt] = useState(urlPrompt);
   const [category, setCategory] = useState("Business");
@@ -91,6 +91,25 @@ export default function IdeaGen() {
       contentRef.current.scrollTop = contentRef.current.scrollHeight;
     }
   }, [state.content, state.streaming]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/idea-generations/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setPrompt(data.prompt || "");
+        if (data.category) {
+          const m = categories.find((c) => c.toLowerCase() === data.category.toLowerCase());
+          if (m) setCategory(m);
+        }
+        if (data.content) setState({ loading: false, content: data.content, streaming: false, error: null });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [location]);
 
   const handleGenerate = useCallback(async (e?: React.FormEvent) => {
     e?.preventDefault();

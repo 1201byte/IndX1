@@ -81,7 +81,7 @@ async function streamCreativeGen(
 }
 
 export default function CreativeGen() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
   const [prompt, setPrompt] = useState(urlPrompt);
   const [format, setFormat] = useState("Story");
@@ -103,6 +103,29 @@ export default function CreativeGen() {
       contentRef.current.scrollTop = contentRef.current.scrollHeight;
     }
   }, [state.content, state.streaming]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/creative-generations/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setPrompt(data.prompt || "");
+        if (data.format) {
+          const m = formats.find((f) => f.toLowerCase() === data.format.toLowerCase());
+          if (m) setFormat(m);
+        }
+        if (data.tone) {
+          const m = tones.find((t) => t.toLowerCase() === data.tone.toLowerCase());
+          if (m) setTone(m);
+        }
+        if (data.content) setState({ loading: false, content: data.content, streaming: false, error: null });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [location]);
 
   const handleGenerate = useCallback(async (e?: React.FormEvent) => {
     e?.preventDefault();

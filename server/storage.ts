@@ -16,18 +16,22 @@ export interface IStorage {
   deleteSearch(id: number): Promise<void>;
   deleteAllSearches(): Promise<void>;
   createImageGeneration(gen: InsertImageGeneration): Promise<ImageGeneration>;
+  getImageGeneration(id: number): Promise<ImageGeneration | undefined>;
   getImageGenerations(): Promise<ImageGeneration[]>;
   deleteImageGeneration(id: number): Promise<void>;
   deleteAllImageGenerations(): Promise<void>;
   createCodeGeneration(gen: InsertCodeGeneration): Promise<CodeGeneration>;
+  getCodeGeneration(id: number): Promise<CodeGeneration | undefined>;
   getCodeGenerations(): Promise<CodeGeneration[]>;
   deleteCodeGeneration(id: number): Promise<void>;
   deleteAllCodeGenerations(): Promise<void>;
   createCreativeGeneration(gen: InsertCreativeGeneration): Promise<CreativeGeneration>;
+  getCreativeGeneration(id: number): Promise<CreativeGeneration | undefined>;
   getCreativeGenerations(): Promise<CreativeGeneration[]>;
   deleteCreativeGeneration(id: number): Promise<void>;
   deleteAllCreativeGenerations(): Promise<void>;
   createIdeaGeneration(gen: InsertIdeaGeneration): Promise<IdeaGeneration>;
+  getIdeaGeneration(id: number): Promise<IdeaGeneration | undefined>;
   getIdeaGenerations(): Promise<IdeaGeneration[]>;
   deleteIdeaGeneration(id: number): Promise<void>;
   deleteAllIdeaGenerations(): Promise<void>;
@@ -66,6 +70,11 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  async getImageGeneration(id: number): Promise<ImageGeneration | undefined> {
+    const [r] = await db.select().from(imageGenerations).where(eq(imageGenerations.id, id));
+    return r;
+  }
+
   async getImageGenerations(): Promise<ImageGeneration[]> {
     return db.select().from(imageGenerations).orderBy(desc(imageGenerations.createdAt));
   }
@@ -81,6 +90,11 @@ export class DatabaseStorage implements IStorage {
   async createCodeGeneration(gen: InsertCodeGeneration): Promise<CodeGeneration> {
     const [result] = await db.insert(codeGenerations).values(gen).returning();
     return result;
+  }
+
+  async getCodeGeneration(id: number): Promise<CodeGeneration | undefined> {
+    const [r] = await db.select().from(codeGenerations).where(eq(codeGenerations.id, id));
+    return r;
   }
 
   async getCodeGenerations(): Promise<CodeGeneration[]> {
@@ -99,6 +113,11 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  async getCreativeGeneration(id: number): Promise<CreativeGeneration | undefined> {
+    const [r] = await db.select().from(creativeGenerations).where(eq(creativeGenerations.id, id));
+    return r;
+  }
+
   async getCreativeGenerations(): Promise<CreativeGeneration[]> {
     return db.select().from(creativeGenerations).orderBy(desc(creativeGenerations.createdAt));
   }
@@ -114,6 +133,11 @@ export class DatabaseStorage implements IStorage {
   async createIdeaGeneration(gen: InsertIdeaGeneration): Promise<IdeaGeneration> {
     const [result] = await db.insert(ideaGenerations).values(gen).returning();
     return result;
+  }
+
+  async getIdeaGeneration(id: number): Promise<IdeaGeneration | undefined> {
+    const [r] = await db.select().from(ideaGenerations).where(eq(ideaGenerations.id, id));
+    return r;
   }
 
   async getIdeaGenerations(): Promise<IdeaGeneration[]> {

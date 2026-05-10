@@ -319,7 +319,11 @@ export default function History() {
                 className="rounded-lg bg-card border border-border p-4 flex items-start justify-between gap-3 group"
                 data-testid={`card-image-${img.id}`}
               >
-                <div className="flex gap-3 flex-1 min-w-0">
+                <button
+                  onClick={() => navigate(`/image?id=${img.id}`)}
+                  className="flex gap-3 flex-1 min-w-0 text-left cursor-pointer"
+                  data-testid={`link-image-${img.id}`}
+                >
                   {img.imageData && (
                     <img
                       src={img.imageData}
@@ -337,7 +341,7 @@ export default function History() {
                       <span className="text-xs text-muted-foreground">{formatDate(img.createdAt)}</span>
                     </div>
                   </div>
-                </div>
+                </button>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -361,7 +365,11 @@ export default function History() {
                 data-testid={`card-code-${gen.id}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <button
+                    onClick={() => navigate(`/code?id=${gen.id}`)}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                    data-testid={`link-code-${gen.id}`}
+                  >
                     <p className="text-sm font-medium text-foreground truncate" data-testid={`text-code-prompt-${gen.id}`}>
                       {gen.prompt}
                     </p>
@@ -371,7 +379,7 @@ export default function History() {
                       </span>
                       <span className="text-xs text-muted-foreground">{formatDate(gen.createdAt)}</span>
                     </div>
-                  </div>
+                  </button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -401,7 +409,11 @@ export default function History() {
                 data-testid={`card-creative-${gen.id}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <button
+                    onClick={() => navigate(`/creative?id=${gen.id}`)}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                    data-testid={`link-creative-${gen.id}`}
+                  >
                     <p className="text-sm font-medium text-foreground truncate" data-testid={`text-creative-prompt-${gen.id}`}>
                       {gen.prompt}
                     </p>
@@ -414,7 +426,7 @@ export default function History() {
                       </span>
                       <span className="text-xs text-muted-foreground">{formatDate(gen.createdAt)}</span>
                     </div>
-                  </div>
+                  </button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -444,7 +456,11 @@ export default function History() {
                 data-testid={`card-idea-${gen.id}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <button
+                    onClick={() => navigate(`/ideas?id=${gen.id}`)}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                    data-testid={`link-idea-${gen.id}`}
+                  >
                     <p className="text-sm font-medium text-foreground truncate" data-testid={`text-idea-prompt-${gen.id}`}>
                       {gen.prompt}
                     </p>
@@ -454,7 +470,7 @@ export default function History() {
                       </span>
                       <span className="text-xs text-muted-foreground">{formatDate(gen.createdAt)}</span>
                     </div>
-                  </div>
+                  </button>
                   <Button
                     variant="ghost"
                     size="icon"

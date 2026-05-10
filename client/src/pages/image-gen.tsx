@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 type ImageSize = "1024x1024" | "1024x1536" | "1536x1024";
 
 export default function ImageGen() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
   const [prompt, setPrompt] = useState(urlPrompt);
   const [size, setSize] = useState<ImageSize>("1024x1024");
@@ -17,6 +17,22 @@ export default function ImageGen() {
   const [imageData, setImageData] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/image-generations/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setPrompt(data.prompt || "");
+        if (data.size) setSize(data.size);
+        if (data.imageData) setImageData(data.imageData);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [location]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();

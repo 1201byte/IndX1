@@ -412,6 +412,16 @@ Instructions:
     }
   });
 
+  app.get("/api/image-generations/:id", async (req, res) => {
+    try {
+      const r = await storage.getImageGeneration(parseInt(req.params.id));
+      if (!r) return res.status(404).json({ error: "Not found" });
+      res.json(r);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch image generation" });
+    }
+  });
+
   app.delete("/api/image-generations/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -430,6 +440,16 @@ Instructions:
     } catch (error) {
       console.error("Error clearing image generations:", error);
       res.status(500).json({ error: "Failed to clear image generations" });
+    }
+  });
+
+  app.get("/api/code-generations/:id", async (req, res) => {
+    try {
+      const r = await storage.getCodeGeneration(parseInt(req.params.id));
+      if (!r) return res.status(404).json({ error: "Not found" });
+      res.json(r);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch code generation" });
     }
   });
 
@@ -761,6 +781,16 @@ Rules:
     }
   });
 
+  app.get("/api/idea-generations/:id", async (req, res) => {
+    try {
+      const r = await storage.getIdeaGeneration(parseInt(req.params.id));
+      if (!r) return res.status(404).json({ error: "Not found" });
+      res.json(r);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch idea generation" });
+    }
+  });
+
   app.get("/api/idea-generations", async (_req, res) => {
     try {
       const results = await storage.getIdeaGenerations();
@@ -789,6 +819,16 @@ Rules:
     } catch (error) {
       console.error("Error clearing idea generations:", error);
       res.status(500).json({ error: "Failed to clear idea generations" });
+    }
+  });
+
+  app.get("/api/creative-generations/:id", async (req, res) => {
+    try {
+      const r = await storage.getCreativeGeneration(parseInt(req.params.id));
+      if (!r) return res.status(404).json({ error: "Not found" });
+      res.json(r);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch creative generation" });
     }
   });
 

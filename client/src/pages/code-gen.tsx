@@ -197,7 +197,7 @@ async function streamCodeGen(
 }
 
 export default function CodeGen() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const urlPrompt = new URLSearchParams(window.location.search).get("prompt") || "";
   const [prompt, setPrompt] = useState(urlPrompt);
   const [language, setLanguage] = useState("JavaScript");
@@ -227,6 +227,25 @@ export default function CodeGen() {
       codeRef.current.scrollTop = codeRef.current.scrollHeight;
     }
   }, [state.code, state.streaming]);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/code-generations/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setPrompt(data.prompt || "");
+        if (data.language) {
+          const match = languages.find((l) => l.toLowerCase() === data.language.toLowerCase());
+          if (match) setLanguage(match);
+        }
+        if (data.code) setState({ loading: false, code: data.code, streaming: false, error: null });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [location]);
 
   useEffect(() => {
     if (!canPreview && viewMode === "preview") {
