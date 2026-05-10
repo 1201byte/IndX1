@@ -14,11 +14,23 @@ interface Message {
 }
 
 export default function XChat() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const { toast } = useToast();
   const urlConversationId = new URLSearchParams(window.location.search).get("id");
   const [conversationId, setConversationId] = useState<number | null>(urlConversationId ? parseInt(urlConversationId) : null);
   const [messages, setMessages] = useState<Message[]>([]);
+
+  useEffect(() => {
+    const sync = () => {
+      const id = new URLSearchParams(window.location.search).get("id");
+      const parsed = id ? parseInt(id) : null;
+      setConversationId((prev) => (prev !== parsed ? parsed : prev));
+      if (!parsed) setMessages([]);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [location]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
